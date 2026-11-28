@@ -12,6 +12,7 @@ if (!x.includes('USE_BIOMETRIC')) {
     <uses-permission android:name="android.permission.VIBRATE" />
     <uses-permission android:name="android.permission.USE_BIOMETRIC" />
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 
     <queries>
         <intent>
@@ -101,6 +102,85 @@ public class ContactPickerPlugin extends Plugin {
     }
 }
 `);
+// In-app updater: downloads the new APK into the app's cache and opens Android's install screen (one tap).
+fs.writeFileSync(javaDir + '/ApkInstallerPlugin.java', `package ${pkg};
+
+import android.content.Intent;
+import android.net.Uri;
+import android.os.Build;
+import android.provider.Settings;
+import androidx.core.content.FileProvider;
+import com.getcapacitor.JSObject;
+import com.getcapacitor.Plugin;
+import com.getcapacitor.PluginCall;
+import com.getcapacitor.PluginMethod;
+import com.getcapacitor.annotation.CapacitorPlugin;
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
+
+@CapacitorPlugin(name = "ApkInstaller")
+public class ApkInstallerPlugin extends Plugin {
+    @PluginMethod
+    public void install(PluginCall call) {
+        final String url = call.getString("url");
+        if (url == null || !url.startsWith("https://github.com/")) { call.reject("bad url"); return; }
+        if (Build.VERSION.SDK_INT >= 26 && !getContext().getPackageManager().canRequestPackageInstalls()) {
+            Intent s = new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + getContext().getPackageName()));
+            s.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            getContext().startActivity(s);
+            JSObject r = new JSObject();
+            r.put("needsPermission", true);
+            call.resolve(r);
+            return;
+        }
+        new Thread(() -> {
+            HttpURLConnection c = null;
+            try {
+                String u = url;
+                for (int i = 0; i < 6; i++) {
+                    c = (HttpURLConnection) new URL(u).openConnection();
+                    c.setInstanceFollowRedirects(false);
+                    c.setConnectTimeout(20000);
+                    c.setReadTimeout(60000);
+                    int code = c.getResponseCode();
+                    if (code >= 300 && code < 400) { u = c.getHeaderField("Location"); c.disconnect(); c = null; continue; }
+                    if (code != 200) throw new Exception("http " + code);
+                    break;
+                }
+                if (c == null) throw new Exception("too many redirects");
+                long total = c.getContentLengthLong();
+                File f = new File(getContext().getCacheDir(), "baitna-update.apk");
+                try (InputStream in = c.getInputStream(); OutputStream out = new FileOutputStream(f)) {
+                    byte[] buf = new byte[65536];
+                    long done = 0; int n; int last = -1;
+                    while ((n = in.read(buf)) > 0) {
+                        out.write(buf, 0, n);
+                        done += n;
+                        if (total > 0) {
+                            int p = (int) (done * 100 / total);
+                            if (p != last) { last = p; JSObject ev = new JSObject(); ev.put("p", p); notifyListeners("progress", ev); }
+                        }
+                    }
+                }
+                Uri uri = FileProvider.getUriForFile(getContext(), getContext().getPackageName() + ".fileprovider", f);
+                Intent i = new Intent(Intent.ACTION_VIEW);
+                i.setDataAndType(uri, "application/vnd.android.package-archive");
+                i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
+                getContext().startActivity(i);
+                call.resolve();
+            } catch (Exception e) {
+                call.reject(e.getMessage() == null ? "error" : e.getMessage());
+            } finally {
+                if (c != null) c.disconnect();
+            }
+        }).start();
+    }
+}
+`);
 const mainAct = javaDir + '/MainActivity.java';
 let ma = fs.readFileSync(mainAct, 'utf8');
 if (!ma.includes('ContactPickerPlugin')) {
@@ -108,10 +188,11 @@ if (!ma.includes('ContactPickerPlugin')) {
     @Override
     public void onCreate(android.os.Bundle savedInstanceState) {
         registerPlugin(ContactPickerPlugin.class);
+        registerPlugin(ApkInstallerPlugin.class);
         super.onCreate(savedInstanceState);
     }
 }`);
   if (ma.includes('ContactPickerPlugin')) fs.writeFileSync(mainAct, ma);
-  else { console.warn('WARNING: could not patch MainActivity; contact picker disabled'); fs.unlinkSync(javaDir + '/ContactPickerPlugin.java'); }
+  else { console.warn('WARNING: could not patch MainActivity; contact picker + in-app updater disabled'); fs.unlinkSync(javaDir + '/ContactPickerPlugin.java'); fs.unlinkSync(javaDir + '/ApkInstallerPlugin.java'); }
 }
-console.log('contact picker added');
+console.log('contact picker + in-app updater added');

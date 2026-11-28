@@ -1,9 +1,9 @@
 import * as esbuild from 'esbuild';
 import fs from 'fs';
+import crypto from 'crypto';
 fs.rmSync('www', { recursive: true, force: true });
 fs.mkdirSync('www/fonts', { recursive: true });
-await esbuild.build({ entryPoints: ['main.js'], bundle: true, minify: true, format: 'iife', target: 'chrome89',
-  loader: { '.html': 'text' }, outfile: 'www/app.js', define: { __BUILD__: String(Number(process.env.GITHUB_RUN_NUMBER || 0)) } });
+
 const fdir = 'node_modules/@fontsource/ibm-plex-sans-arabic/files/';
 let faces = '';
 for (const sub of ['arabic', 'latin']) for (const w of [400, 600, 700]) {
@@ -17,12 +17,34 @@ const css = faces + `html,body{margin:0;height:100%;background:#F4F3EF}#root{hei
 .nav{padding-bottom:calc(10px + env(safe-area-inset-bottom)) !important}
 *{-webkit-tap-highlight-color:transparent}
 ` + fs.readFileSync('styles.css', 'utf8');
+const BUILD = Number(process.env.GITHUB_RUN_NUMBER || 0);
+// "native" fingerprint: anything that changes the Android shell. Over-the-air bundles only go to apps with the same fingerprint.
+const pj = JSON.parse(fs.readFileSync('package.json', 'utf8'));
+const nativeSrc = JSON.stringify(Object.entries(pj.dependencies || {}).filter(([k]) => /capacitor/.test(k)).sort()) + fs.readFileSync('capacitor.config.json', 'utf8') + fs.readFileSync('prepare-android.mjs', 'utf8') + (fs.existsSync('make_icons.py') ? fs.readFileSync('make_icons.py', 'utf8') : '');
+const NATIVE = crypto.createHash('sha256').update(nativeSrc).digest('hex').slice(0, 16);
+fs.writeFileSync('www/app.css', css);
+await esbuild.build({ entryPoints: ['main.js'], bundle: true, minify: true, format: 'iife', target: 'chrome89',
+  loader: { '.html': 'text' }, outfile: 'www/app.js', define: { __BUILD__: String(BUILD), __NATIVE__: JSON.stringify(NATIVE) },
+  banner: { js: '(function(){var s=document.createElement("style");s.textContent=' + JSON.stringify(css) + ';document.head.appendChild(s)})();' } });
+// loader: start a newer verified over-the-air bundle if there is one, otherwise the built-in app.js; never retry a bundle that failed to start
+const loader = `(function(){var BASE=${BUILD},NATIVE=${JSON.stringify(NATIVE)};
+function go(code){var s=document.createElement('script');if(code){s.src=URL.createObjectURL(new Blob([code],{type:'text/javascript'}));s.onerror=function(){go()}}else s.src='app.js';document.body.appendChild(s)}
+try{var ls=localStorage,q=indexedDB.open('baitna-ota',1);q.onupgradeneeded=function(){q.result.createObjectStore('b')};
+q.onsuccess=function(){try{var g=q.result.transaction('b','readonly').objectStore('b').get('cur');g.onsuccess=function(){var r=g.result,v=r&&String(r.v);
+if(!r||r.v<=BASE||r.native!==NATIVE||ls.getItem('ota.bad')===v)return go();
+if(ls.getItem('ota.booting')===v&&ls.getItem('ota.ok')!==v){ls.setItem('ota.bad',v);return go()}
+ls.setItem('ota.booting',v);go(r.code)};g.onerror=function(){go()}}catch(e){go()}};q.onerror=function(){go()}}catch(e){go()}})();`;
 fs.writeFileSync('www/index.html', `<!DOCTYPE html>
 <html lang="ar" dir="rtl"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="theme-color" content="#0F766E"><title>بيتنا</title>
-<style>${css}</style></head>
-<body><div id="root"></div><script src="app.js"></script></body></html>`);
+<style>html,body{margin:0;height:100%;background:#F4F3EF}</style></head>
+<body><div id="root"></div><script>${loader}</script></body></html>`);
+// over-the-air artifacts for the GitHub release
+fs.mkdirSync('ota', { recursive: true });
+const code = fs.readFileSync('www/app.js', 'utf8');
+fs.writeFileSync('ota/web.js', code);
+fs.writeFileSync('ota/web.json', JSON.stringify({ v: BUILD, native: NATIVE, sha256: crypto.createHash('sha256').update(code).digest('hex') }));
 // on-device text recognition (Tesseract): worker, wasm cores and Arabic/English models — served locally, no internet needed
 fs.mkdirSync('www/pdf', { recursive: true });
 for (const f of ['pdf.min.js', 'pdf.worker.min.js']) fs.copyFileSync('node_modules/pdfjs-dist/build/' + f, 'www/pdf/' + f);

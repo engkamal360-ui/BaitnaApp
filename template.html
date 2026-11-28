@@ -91,8 +91,12 @@
     <sc-if value="{{ hasUpd }}" hint-placeholder-val="{{ false }}">
       <div class="upd"><p class="upd-t">{{ updTitle }}</p>
         <sc-if value="{{ hasUpdNotes }}" hint-placeholder-val="{{ false }}"><ul class="upd-l"><sc-for list="{{ updLines }}" as="l" hint-placeholder-count="2"><li>{{ l.t }}</li></sc-for></ul></sc-if>
-        <p class="upd-h">{{ T.updHint }}</p>
-        <div class="row" style="gap:8px"><a class="btn grow upd-go" href="{{ apkUrl }}">⬇ {{ T.updNow }}</a><button class="btn-g" onClick="{{ updLater }}">{{ T.updLaterT }}</button></div></div>
+        <p class="upd-h">{{ updHintTxt }}</p>
+        <sc-if value="{{ updIsOta }}" hint-placeholder-val="{{ false }}"><div class="row" style="gap:8px"><button class="btn grow upd-go" onClick="{{ restartNow }}">↻ {{ T.restartNowT }}</button><button class="btn-g" onClick="{{ updLater }}">{{ T.updLaterT }}</button></div></sc-if>
+        <sc-if value="{{ updIsApk }}" hint-placeholder-val="{{ false }}"><div class="row" style="gap:8px">
+          <sc-if value="{{ updBusy }}" hint-placeholder-val="{{ false }}"><span class="btn grow upd-go" style="opacity:.85">{{ updProg }}</span></sc-if>
+          <sc-if value="{{ updIdle }}" hint-placeholder-val="{{ true }}"><button class="btn grow upd-go" onClick="{{ doInstall }}">⬇ {{ T.updNow }}</button></sc-if>
+          <button class="btn-g" onClick="{{ updLater }}">{{ T.updLaterT }}</button></div></sc-if></div>
     </sc-if>
     <sc-if value="{{ viewOnly }}" hint-placeholder-val="{{ false }}"><p class="alert" style="font-size:12px;padding:8px 12px">{{ T.viewOnlyT }}</p></sc-if>
 
