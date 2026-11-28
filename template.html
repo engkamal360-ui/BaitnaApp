@@ -83,22 +83,18 @@
       <h1 class="brand">{{ T.brand }}</h1>
       <p class="hello"><span class="sync-s" title="{{ T.sync }}"><span class="dot"></span></span><span>{{ T.hello }}</span></p>
     </div>
-    <div class="zwrap">
-      <button class="ib zbtn" onClick="{{ toggleZoom }}" aria-label="{{ T.zoomLbl }}" title="{{ T.zoomLbl }}"><span style="font-size:11px">A</span><span style="font-size:17px">A</span></button>
-      <sc-if value="{{ zoomOpen }}" hint-placeholder-val="{{ false }}">
-        <div class="zpop" role="group" aria-label="{{ T.zoomLbl }}">
-          <button onClick="{{ zoomOut }}" aria-label="{{ T.zoomOutA }}">−</button>
-          <span class="zdots"><sc-for list="{{ zoomDots }}" as="d" hint-placeholder-count="5"><i class="{{ d.cls }}"></i></sc-for></span>
-          <button onClick="{{ zoomIn }}" aria-label="{{ T.zoomInA }}">+</button>
-        </div>
-      </sc-if>
-    </div>
-    <button class="ib ib-mic" onClick="{{ startDictation }}" aria-label="{{ T.voiceBtn }}" title="{{ T.voiceBtn }}"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4"/></svg></button>
     <button class="ib" onClick="{{ openFamily }}" aria-label="{{ T.familyT }}" title="{{ T.familyT }}"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6M16 4.5a3 3 0 0 1 0 6M18 14c2 .6 3.5 2.8 3.5 5.5"/></svg></button>
     <button class="ib" onClick="{{ openTheme }}" aria-label="{{ T.settingsT }}" title="{{ T.settingsT }}"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
   </div>
 
   <div class="body">
+    <sc-if value="{{ hasUpd }}" hint-placeholder-val="{{ false }}">
+      <div class="upd"><p class="upd-t">{{ updTitle }}</p>
+        <sc-if value="{{ hasUpdNotes }}" hint-placeholder-val="{{ false }}"><ul class="upd-l"><sc-for list="{{ updLines }}" as="l" hint-placeholder-count="2"><li>{{ l.t }}</li></sc-for></ul></sc-if>
+        <p class="upd-h">{{ T.updHint }}</p>
+        <div class="row" style="gap:8px"><a class="btn grow upd-go" href="{{ apkUrl }}">⬇ {{ T.updNow }}</a><button class="btn-g" onClick="{{ updLater }}">{{ T.updLaterT }}</button></div></div>
+    </sc-if>
+    <sc-if value="{{ viewOnly }}" hint-placeholder-val="{{ false }}"><p class="alert" style="font-size:12px;padding:8px 12px">{{ T.viewOnlyT }}</p></sc-if>
 
     <!-- ============ النهارده ============ -->
     <sc-if value="{{ isToday }}" hint-placeholder-val="{{ true }}">
@@ -141,7 +137,7 @@
       <div class="tblk" style="order:{{ tord.dues }}">
       <sc-if value="{{ hasAnyDue }}" hint-placeholder-val="{{ false }}">
         <div class="card" style="gap:6px">
-          <p class="h" style="margin:0">{{ T.duesT }}</p>
+          <p class="{{ hc.duesT }}" onClick="{{ ht.duesT }}" style="margin:0">{{ T.duesT }}</p>
           <sc-for list="{{ homeDue }}" as="r" hint-placeholder-count="0">
             <button class="row hd-row" style="gap:10px" onClick="{{ r.go }}">
               <div class="tile-s cat-appt"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18v3h3l6.3-6.3a4 4 0 0 0 5.4-5.4l-2.5 2.5-2.4-.6-.6-2.4z"/></svg></div>
@@ -162,7 +158,7 @@
       <div class="tblk" style="order:{{ tord.todos }}">
       <sc-if value="{{ show.todayTodos }}" hint-placeholder-val="{{ true }}">
         <div class="tdc" data-dl="todo">
-          <div class="row" style="justify-content:space-between"><p class="h" style="margin:0">✅ {{ T.todosT }}</p><span class="t2" style="font-size:12px">{{ td.progress }}</span></div>
+          <div class="row" style="justify-content:space-between"><p class="{{ hc.todosT }}" onClick="{{ ht.todosT }}" style="margin:0">✅ {{ T.todosT }}</p><span class="t2" style="font-size:12px">{{ td.progress }}</span></div>
           <div class="td-add"><input class="in-s grow" placeholder="{{ T.todoPh }}" value="{{ td.draft }}" onChange="{{ td.onDraft }}" onKeyDown="{{ td.onKey }}"><button class="btn-s" onClick="{{ td.add }}" aria-label="{{ T.add }}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button></div>
           <sc-for list="{{ td.rows }}" as="x" hint-placeholder-count="2">
             <div class="{{ x.rowWrap }}" data-di="{{ x.dk }}"><div class="{{ x.lateCls }}">
@@ -179,21 +175,26 @@
       </div>
       <div class="tblk" style="order:{{ tord.chores }}">
       <sc-if value="{{ show.todayChores }}" hint-placeholder-val="{{ true }}">
-        <div class="tdc" data-dl="chore">
-          <div class="row" style="justify-content:space-between"><p class="h" style="margin:0">🏠 {{ T.choresT }}</p><span class="t2" style="font-size:12px">{{ ch.count }}</span></div>
+        <div class="tdc">
+          <button class="chd" onClick="{{ ch.toggleToday }}"><span class="h" style="margin:0">🏠 {{ T.choresT }}</span><span class="t2 grow" style="font-size:12px;text-align:end">{{ ch.count }}</span><svg class="{{ ch.arrowCls }}" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
+          <sc-if value="{{ ch.todayOpen }}" hint-placeholder-val="{{ true }}"><div class="chl0">
           <div class="td-add"><input class="in-s grow" placeholder="{{ T.chorePh }}" value="{{ ch.draft }}" onChange="{{ ch.onDraft }}" onKeyDown="{{ ch.onKey }}"><button class="btn-s" onClick="{{ ch.add }}" aria-label="{{ T.add }}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button></div>
-          <sc-for list="{{ ch.top }}" as="x" hint-placeholder-count="2">
+          </div>
+          <div class="chips chips-s"><sc-for list="{{ ch.mineChips }}" as="c" hint-placeholder-count="2"><button class="{{ c.cls }}" onClick="{{ c.sel }}">{{ c.name }}</button></sc-for></div>
+          <sc-if value="{{ ch.todayEmptyMine }}" hint-placeholder-val="{{ false }}"><p class="t2" style="font-size:12px;margin:0">{{ T.noMineChores }}</p></sc-if>
+          <div class="chl" data-dl="chore"><sc-for list="{{ ch.top }}" as="x" hint-placeholder-count="2">
             <div class="{{ x.rowWrap }}" data-di="{{ x.dk }}"><div class="{{ x.mineCls }}">
               <button class="ck" onClick="{{ x.done }}" aria-label="✓"></button>
               <button class="grow td-m" onClick="{{ x.edit }}"><span class="td-t">{{ x.emoji }} {{ x.text }}</span><span class="td-g">{{ x.sub }}</span></button>
-              <sc-if value="{{ x.canTake }}" hint-placeholder-val="{{ false }}"><button class="take" onClick="{{ x.take }}">✋ {{ T.takeIt }}</button></sc-if>
-              <span class="{{ x.ownerCls }}">{{ x.ownerTxt }}</span>
+              <button class="{{ x.ownerCls }}" onClick="{{ x.openAssign }}">{{ x.ownerTxt }}</button>
               <button class="{{ x.priCls }}" onClick="{{ x.togglePri }}" aria-label="{{ x.priLbl }}" title="{{ x.priLbl }}"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{ x.priPath }}"/></svg></button>
               
             </div>
-            <sc-if value="{{ x.priOpen }}" hint-placeholder-val="{{ false }}"><div class="pri-pop"><sc-for list="{{ x.priOpts }}" as="o" hint-placeholder-count="3"><button class="{{ o.cls }}" onClick="{{ o.sel }}">{{ o.name }}</button></sc-for></div></sc-if></div>
+            <sc-if value="{{ x.priOpen }}" hint-placeholder-val="{{ false }}"><div class="pri-pop"><sc-for list="{{ x.priOpts }}" as="o" hint-placeholder-count="3"><button class="{{ o.cls }}" onClick="{{ o.sel }}">{{ o.name }}</button></sc-for></div></sc-if><sc-if value="{{ x.assignOpen }}" hint-placeholder-val="{{ false }}"><div class="pri-pop"><sc-for list="{{ x.assignOpts }}" as="o" hint-placeholder-count="3"><button class="{{ o.cls }}" onClick="{{ o.sel }}">{{ o.name }}</button></sc-for></div></sc-if></div>
           </sc-for>
+          </div>
           <sc-if value="{{ ch.more }}" hint-placeholder-val="{{ false }}"><button class="lnk" onClick="{{ ch.goAll }}">{{ ch.moreTxt }} ‹</button></sc-if>
+          </sc-if>
         </div>
       </sc-if>
       </div>
@@ -250,7 +251,7 @@
       </div>
       <div class="tblk" style="order:{{ tord.meds }}">
       <sc-if value="{{ show.todayMeds }}" hint-placeholder-val="{{ true }}">
-      <p class="h">{{ T.medsTitle }} <button class="lnk" onClick="{{ goMeds }}">{{ T.all }}</button></p>
+      <p class="{{ hc.medsTitle }}" onClick="{{ ht.medsTitle }}">{{ T.medsTitle }} <button class="lnk" onClick="{{ goMeds }}">{{ T.all }}</button></p>
       <sc-for list="{{ doseGroups }}" as="g" hint-placeholder-count="1">
         <sc-if value="{{ g.hasName }}" hint-placeholder-val="{{ false }}"><p class="grp-h">{{ g.name }}</p></sc-if>
       <div class="ilist">
@@ -295,7 +296,7 @@
       </div>
       <div class="tblk" style="order:{{ tord.appts }}">
       <sc-if value="{{ show.todayAppts }}" hint-placeholder-val="{{ true }}">
-      <div class="row" style="justify-content:space-between;margin-top:8px"><p class="h" style="margin:0">{{ T.apptsTitle }}</p><div class="sortseg" role="group" aria-label="{{ T.sortDate }}">
+      <div class="row" style="justify-content:space-between;margin-top:8px"><p class="{{ hc.apptsTitle }}" onClick="{{ ht.apptsTitle }}" style="margin:0">{{ T.apptsTitle }}</p><div class="sortseg" role="group" aria-label="{{ T.sortDate }}">
           <button class="{{ sortDateCls }}" onClick="{{ setSortDate }}">{{ T.sortDate }}</button>
           <button class="{{ sortPersonCls }}" onClick="{{ setSortPerson }}">{{ T.sortPerson }}</button>
         </div></div>
@@ -341,7 +342,7 @@
       </div>
       <div class="tblk" style="order:{{ tord.shop }}">
       <sc-if value="{{ show.todayShop }}" hint-placeholder-val="{{ true }}">
-      <p class="h">{{ T.shopPrev }} <button class="lnk" onClick="{{ go.shop }}">{{ T.list }}</button></p>
+      <p class="{{ hc.shopPrev }}" onClick="{{ ht.shopPrev }}">{{ T.shopPrev }} <button class="lnk" onClick="{{ go.shop }}">{{ T.list }}</button></p>
       <div class="card">
         <div class="chiprow">
           <sc-for list="{{ shopLeft }}" as="s" hint-placeholder-count="2">
@@ -354,6 +355,7 @@
       </div>
       </sc-if>
       </div>
+      <button class="lnk today-order" style="order:99" onClick="{{ openLayout }}">⇅ {{ T.orderTodayT }}</button>
     </sc-if>
 
     <!-- ============ المطبخ ============ -->
@@ -562,7 +564,7 @@
               <button class="btn-g grow" style="min-height:42px" onClick="{{ hpv.measures }}">+ {{ T.newReading }}</button>
             </div>
             <sc-if value="{{ hpv.isChild }}" hint-placeholder-val="{{ false }}">
-              <p class="h" style="margin:6px 0 0">{{ T.vaxT }}</p>
+              <p class="{{ hc.vaxT }}" onClick="{{ ht.vaxT }}" style="margin:6px 0 0">{{ T.vaxT }}</p>
               <sc-if value="{{ hpv.hasVax }}" hint-placeholder-val="{{ false }}">
                 <div class="ilist">
                   <sc-for list="{{ hpv.vaxRows }}" as="v" hint-placeholder-count="3">
@@ -660,6 +662,7 @@
             <sc-for list="{{ g.items }}" as="k" hint-placeholder-count="3">
               <div class="{{ k.wcCls }}" role="button" tabindex="0" aria-label="{{ k.title }}"
                 onPointerDown="{{ k.down }}" onPointerMove="{{ k.move }}" onPointerUp="{{ k.up }}" onPointerLeave="{{ k.up }}" onPointerCancel="{{ k.up }}" onClick="{{ k.tap }}" onContextMenu="{{ k.menu }}">
+                <sc-if value="{{ k.useTpl }}" hint-placeholder-val="{{ false }}"><div class="cfw" html="{{ k.faceHtml }}"></div></sc-if>
                 <div class="wc-top">
                   <div class="grow"><p class="wc-t">{{ k.cardName }}</p><sc-if value="{{ k.hasIssuer }}" hint-placeholder-val="{{ false }}"><p class="wc-i">{{ k.issuer }}</p></sc-if></div>
                   <sc-if value="{{ k.hidden }}" hint-placeholder-val="{{ false }}"><span class="wc-pill">🔒</span></sc-if>
@@ -727,6 +730,7 @@
             <div class="wallet" style="margin-top:4px">
               <div class="{{ k.wcCls }} wc-last" role="button" tabindex="0" aria-label="{{ k.title }}"
                 onPointerDown="{{ k.down }}" onPointerMove="{{ k.move }}" onPointerUp="{{ k.up }}" onPointerLeave="{{ k.up }}" onPointerCancel="{{ k.up }}" onClick="{{ k.tap }}" onContextMenu="{{ k.menu }}">
+                <sc-if value="{{ k.useTpl }}" hint-placeholder-val="{{ false }}"><div class="cfw" html="{{ k.faceHtml }}"></div></sc-if>
                 <div class="wc-top">
                   <div class="grow"><p class="wc-t">{{ k.cardName }}</p><sc-if value="{{ k.hasIssuer }}" hint-placeholder-val="{{ false }}"><p class="wc-i">{{ k.issuer }}</p></sc-if></div>
                   <sc-if value="{{ k.hidden }}" hint-placeholder-val="{{ false }}"><span class="wc-pill">🔒</span></sc-if>
@@ -789,28 +793,46 @@
       </div>
 
       <sc-if value="{{ isSegChores }}" hint-placeholder-val="{{ false }}">
-        <div class="tdc" data-dl="chore">
+        <div class="tdc">
           <div class="row" style="justify-content:space-between"><p class="h" style="margin:0">🏠 {{ T.choresT }} <span class="t2" style="font-size:12px;font-weight:500">{{ ch.count }}</span></p><button class="lnk" onClick="{{ ch.openCats }}">🗂️ {{ T.catsBtn }}</button></div>
           <sc-if value="{{ ch.hasCats }}" hint-placeholder-val="{{ false }}"><div class="chips chs"><sc-for list="{{ ch.catChips }}" as="c" hint-placeholder-count="3"><button class="{{ c.cls }}" onClick="{{ c.sel }}">{{ c.name }}</button></sc-for></div></sc-if>
           <div class="emrow"><sc-for list="{{ ch.newCatChips }}" as="c" hint-placeholder-count="5"><button class="{{ c.cls }}" onClick="{{ c.sel }}" title="{{ c.title }}" aria-label="{{ c.title }}">{{ c.name }}</button></sc-for></div>
-          <div class="td-add"><input class="in-s grow" placeholder="{{ T.chorePh }}" value="{{ ch.draft }}" onChange="{{ ch.onDraft }}" onKeyDown="{{ ch.onKey }}"><button class="btn-s" onClick="{{ ch.add }}" aria-label="{{ T.add }}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button></div>
+          <div class="td-add chadd"><input class="in-s grow" placeholder="{{ T.chorePh }}" value="{{ ch.draft }}" onChange="{{ ch.onDraft }}" onKeyDown="{{ ch.onKey }}"><button class="btn-s" onClick="{{ ch.add }}" aria-label="{{ T.add }}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button></div>
+          <sc-if value="{{ ch.drafting }}" hint-placeholder-val="{{ false }}">
+            <div class="chips"><sc-for list="{{ ch.addWho }}" as="c" hint-placeholder-count="3"><button class="{{ c.cls }}" onClick="{{ c.sel }}">{{ c.name }}</button></sc-for></div>
+            <input class="in-s" placeholder="{{ T.noteOptPh }}" value="{{ ch.addNote }}" onChange="{{ ch.onAddNote }}">
+          </sc-if>
+          <div class="tabs" style="margin:0 0 2px"><sc-for list="{{ ch.viewChips }}" as="v" hint-placeholder-count="2"><button class="{{ v.cls }}" onClick="{{ v.sel }}">{{ v.name }}</button></sc-for></div>
+          <sc-if value="{{ ch.byPri }}" hint-placeholder-val="{{ true }}"><div class="chl" data-dl="chore">
           <sc-for list="{{ ch.rows }}" as="x" hint-placeholder-count="3">
             <div class="{{ x.rowWrap }}" data-di="{{ x.dk }}"><div class="{{ x.mineCls }}">
               <button class="ck" onClick="{{ x.done }}" aria-label="✓"></button>
               <button class="grow td-m" onClick="{{ x.edit }}"><span class="td-t">{{ x.emoji }} {{ x.text }}</span><span class="td-g">{{ x.sub }}</span></button>
-              <sc-if value="{{ x.canTake }}" hint-placeholder-val="{{ false }}"><button class="take" onClick="{{ x.take }}">✋ {{ T.takeIt }}</button></sc-if>
-              <span class="{{ x.ownerCls }}">{{ x.ownerTxt }}</span>
+              <button class="{{ x.ownerCls }}" onClick="{{ x.openAssign }}">{{ x.ownerTxt }}</button>
               <button class="{{ x.priCls }}" onClick="{{ x.togglePri }}" aria-label="{{ x.priLbl }}" title="{{ x.priLbl }}"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{ x.priPath }}"/></svg></button>
               <button class="icb-s" onClick="{{ x.del }}" aria-label="{{ T.del }}"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg></button>
             </div>
-            <sc-if value="{{ x.priOpen }}" hint-placeholder-val="{{ false }}"><div class="pri-pop"><sc-for list="{{ x.priOpts }}" as="o" hint-placeholder-count="3"><button class="{{ o.cls }}" onClick="{{ o.sel }}">{{ o.name }}</button></sc-for></div></sc-if></div>
+            <sc-if value="{{ x.priOpen }}" hint-placeholder-val="{{ false }}"><div class="pri-pop"><sc-for list="{{ x.priOpts }}" as="o" hint-placeholder-count="3"><button class="{{ o.cls }}" onClick="{{ o.sel }}">{{ o.name }}</button></sc-for></div></sc-if><sc-if value="{{ x.assignOpen }}" hint-placeholder-val="{{ false }}"><div class="pri-pop"><sc-for list="{{ x.assignOpts }}" as="o" hint-placeholder-count="3"><button class="{{ o.cls }}" onClick="{{ o.sel }}">{{ o.name }}</button></sc-for></div></sc-if></div>
           </sc-for>
+          </div></sc-if>
+          <sc-if value="{{ ch.byWho }}" hint-placeholder-val="{{ false }}"><sc-for list="{{ ch.groups }}" as="g" hint-placeholder-count="2"><div class="chg"><p class="chg-h"><span class="{{ g.pCls }}">{{ g.name }}</span></p><div class="chl" data-dl="chore">
+          <sc-for list="{{ g.items }}" as="x" hint-placeholder-count="3">
+            <div class="{{ x.rowWrap }}" data-di="{{ x.dk }}"><div class="{{ x.mineCls }}">
+              <button class="ck" onClick="{{ x.done }}" aria-label="✓"></button>
+              <button class="grow td-m" onClick="{{ x.edit }}"><span class="td-t">{{ x.emoji }} {{ x.text }}</span><span class="td-g">{{ x.sub }}</span></button>
+              <button class="{{ x.ownerCls }}" onClick="{{ x.openAssign }}">{{ x.ownerTxt }}</button>
+              <button class="{{ x.priCls }}" onClick="{{ x.togglePri }}" aria-label="{{ x.priLbl }}" title="{{ x.priLbl }}"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{ x.priPath }}"/></svg></button>
+              <button class="icb-s" onClick="{{ x.del }}" aria-label="{{ T.del }}"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg></button>
+            </div>
+            <sc-if value="{{ x.priOpen }}" hint-placeholder-val="{{ false }}"><div class="pri-pop"><sc-for list="{{ x.priOpts }}" as="o" hint-placeholder-count="3"><button class="{{ o.cls }}" onClick="{{ o.sel }}">{{ o.name }}</button></sc-for></div></sc-if><sc-if value="{{ x.assignOpen }}" hint-placeholder-val="{{ false }}"><div class="pri-pop"><sc-for list="{{ x.assignOpts }}" as="o" hint-placeholder-count="3"><button class="{{ o.cls }}" onClick="{{ o.sel }}">{{ o.name }}</button></sc-for></div></sc-if></div>
+          </sc-for>
+          </div></div></sc-for></sc-if>
           <sc-if value="{{ ch.hasFuture }}" hint-placeholder-val="{{ false }}"><p class="t2" style="font-size:11.5px">{{ ch.futureTxt }}</p></sc-if>
         </div>
         <p class="t2" style="font-size:11.5px">{{ T.choreHint }}</p>
         <sc-if value="{{ ch.hasHiddenCats }}" hint-placeholder-val="{{ false }}"><p class="t2" style="font-size:11.5px">👁️‍🗨️ {{ ch.hiddenCatsTxt }}</p></sc-if>
         <sc-if value="{{ ch.hasBoard }}" hint-placeholder-val="{{ false }}">
-          <div class="cins"><p class="h" style="margin:0">{{ T.boardT }}</p><sc-for list="{{ ch.board }}" as="b" hint-placeholder-count="2"><div class="cins-r"><span>{{ b.medal }} {{ b.name }}</span><b>{{ b.n }} ✓</b></div></sc-for></div>
+          <div class="cins"><p class="{{ hc.boardT }}" onClick="{{ ht.boardT }}" style="margin:0">{{ T.boardT }}</p><sc-for list="{{ ch.board }}" as="b" hint-placeholder-count="2"><div class="cins-r"><span>{{ b.medal }} {{ b.name }}</span><b>{{ b.n }} ✓</b></div></sc-for></div>
         </sc-if>
         <sc-if value="{{ ch.hasDone }}" hint-placeholder-val="{{ false }}">
           <p class="h" style="margin:4px 0 0">{{ T.choresDoneT }}</p>
@@ -841,13 +863,13 @@
           </div>
           <sc-if value="{{ k.hasIns }}" hint-placeholder-val="{{ false }}">
             <div class="cins">
-              <p class="h" style="margin:0">{{ T.carProfile }}</p>
+              <p class="{{ hc.carProfile }}" onClick="{{ ht.carProfile }}" style="margin:0">{{ T.carProfile }}</p>
               <sc-for list="{{ k.ins }}" as="x" hint-placeholder-count="3"><div class="cins-r"><span>{{ x.k }}</span><b>{{ x.v }}</b></div></sc-for>
             </div>
           </sc-if>
           <sc-if value="{{ k.hasMissing }}" hint-placeholder-val="{{ false }}"><button class="miss" onClick="{{ k.edit }}">✚ {{ k.missingTxt }}</button></sc-if>
           <div class="fa">
-            <div class="row" style="justify-content:space-between"><p class="h" style="margin:0">{{ T.fuelAnalysis }}</p><span class="t2" style="font-size:11.5px">{{ T.costPerKm }}: {{ k.fuelA.costKm }}</span></div>
+            <div class="row" style="justify-content:space-between"><p class="{{ hc.fuelAnalysis }}" onClick="{{ ht.fuelAnalysis }}" style="margin:0">{{ T.fuelAnalysis }}</p><span class="t2" style="font-size:11.5px">{{ T.costPerKm }}: {{ k.fuelA.costKm }}</span></div>
             <sc-if value="{{ k.fuelA.need }}" hint-placeholder-val="{{ false }}"><p class="t2" style="font-size:12.5px">{{ k.fuelA.needTxt }}</p></sc-if>
             <sc-if value="{{ k.fuelA.has }}" hint-placeholder-val="{{ true }}">
               <div class="fa-nums">
@@ -997,7 +1019,7 @@
         </div>
         <sc-if value="{{ hasRecur }}" hint-placeholder-val="{{ false }}">
           <div class="card" style="gap:6px">
-            <p class="h" style="margin:0">{{ T.fixedExp }}</p>
+            <p class="{{ hc.fixedExp }}" onClick="{{ ht.fixedExp }}" style="margin:0">{{ T.fixedExp }}</p>
             <sc-for list="{{ recurRows }}" as="r" hint-placeholder-count="2">
               <div class="row rc" style="gap:10px">
                 <div class="tile-s ec"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{ r.icon }}"/></svg></div>
@@ -1010,7 +1032,7 @@
         </sc-if>
         <sc-if value="{{ hasRecentExp }}" hint-placeholder-val="{{ false }}">
           <div class="card" style="gap:6px">
-            <p class="h" style="margin:0">{{ T.recentExpT }}</p>
+            <p class="{{ hc.recentExpT }}" onClick="{{ ht.recentExpT }}" style="margin:0">{{ T.recentExpT }}</p>
             <sc-for list="{{ recentExp }}" as="x" hint-placeholder-count="2">
               <div class="row" style="gap:8px">
                 <div class="grow"><p class="t1" style="font-size:14px">{{ x.name }}</p><p class="t2" style="font-size:11.5px">{{ x.sub }}</p></div>
@@ -1024,7 +1046,7 @@
       </sc-if>
       <sc-if value="{{ showBreak }}" hint-placeholder-val="{{ false }}">
         <div class="card">
-          <p class="h" style="margin:0">{{ T.byPlace }}</p>
+          <p class="{{ hc.byPlace }}" onClick="{{ ht.byPlace }}" style="margin:0">{{ T.byPlace }}</p>
           <sc-for list="{{ breakdown }}" as="b" hint-placeholder-count="5">
             <div style="display:flex;flex-direction:column;gap:6px">
               <div class="row" style="gap:10px">
@@ -1043,10 +1065,42 @@
       </sc-if>
 
       </sc-if>
+      <sc-if value="{{ show.shopQuick }}" hint-placeholder-val="{{ true }}">
+      <!-- اختيار سريع -->
+      <div class="grp" style="gap:5px">
+        <p class="{{ hc.quickPick }}" onClick="{{ ht.quickPick }}" style="margin:2px 2px 0">{{ T.quickPick }} <span class="t2" style="font-weight:400;margin-inline-end:auto">{{ T.quickHint }}</span><button class="icb-s" onClick="{{ openQp }}" aria-label="{{ T.qpEditT }}" title="{{ T.qpEditT }}"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg></button></p>
+        <div class="qrow">
+          <sc-for list="{{ qpick }}" as="q" hint-placeholder-count="6">
+            <button class="{{ q.cls }}" onClick="{{ q.sel }}" aria-label="{{ q.name }}">
+              <sc-for list="{{ q.icons }}" as="ic" hint-placeholder-count="1">
+                <svg width="{{ ic.s }}" height="{{ ic.s }}" viewBox="0 0 24 24" aria-hidden="true"><path d="{{ ic.d1 }}" fill="{{ ic.f }}" stroke="{{ ic.c }}" stroke-width="1.4" stroke-linejoin="round"/><path d="{{ ic.d2 }}" fill="none" stroke="{{ ic.c }}" stroke-width="1.3" stroke-linecap="round"/></svg>
+              </sc-for>
+              <span class="qt-n">{{ q.name }}</span>
+            </button>
+          </sc-for>
+        </div>
+        <sc-if value="{{ hasQSel }}" hint-placeholder-val="{{ false }}">
+          <div class="qbar">
+            <sc-for list="{{ qsel.icons }}" as="ic" hint-placeholder-count="1">
+              <svg width="{{ ic.s }}" height="{{ ic.s }}" viewBox="0 0 24 24" aria-hidden="true"><path d="{{ ic.d1 }}" fill="{{ ic.f }}" stroke="{{ ic.c }}" stroke-width="1.4" stroke-linejoin="round"/><path d="{{ ic.d2 }}" fill="none" stroke="{{ ic.c }}" stroke-width="1.3" stroke-linecap="round"/></svg>
+            </sc-for>
+            <span class="grow qbar-n">{{ qsel.name }}</span>
+            <button class="qbtn" onClick="{{ qMinus }}" aria-label="{{ T.lessQty }}">−</button>
+            <span class="qval">{{ qsel.qtyTxt }}</span>
+            <button class="qbtn" onClick="{{ qPlus }}" aria-label="{{ T.moreQty }}">+</button>
+            <button class="btn-s" onClick="{{ qAdd }}" aria-label="{{ T.add }}">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M5 12l5 5L20 7"/></svg>
+            </button>
+          </div>
+        </sc-if>
+      </div>
+
+      </sc-if>
       <!-- إضافة صنف -->
-      <div class="addbox">
+      <div class="addbox shop-add">
         <div class="row" style="gap:6px">
           <input class="in-s" style="flex:1" aria-label="{{ T.newItem }}" placeholder="{{ T.addPh }}" value="{{ draft }}" onChange="{{ onType }}">
+          <button class="btn-mic" onClick="{{ startDictation }}" aria-label="{{ T.dictBtn }}" title="{{ T.dictBtn }}"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5a3 3 0 0 1 6 0v6a3 3 0 0 1-6 0zM5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
           <button class="btn-s" onClick="{{ addItem }}" aria-label="{{ T.add }}">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
           </button>
@@ -1090,37 +1144,6 @@
         </sc-if>
       </div>
 
-      <sc-if value="{{ show.shopQuick }}" hint-placeholder-val="{{ true }}">
-      <!-- اختيار سريع -->
-      <div class="grp" style="gap:5px">
-        <p class="h" style="margin:2px 2px 0">{{ T.quickPick }} <span class="t2" style="font-weight:400;margin-inline-end:auto">{{ T.quickHint }}</span></p>
-        <div class="qrow">
-          <sc-for list="{{ qpick }}" as="q" hint-placeholder-count="6">
-            <button class="{{ q.cls }}" onClick="{{ q.sel }}" aria-label="{{ q.name }}">
-              <sc-for list="{{ q.icons }}" as="ic" hint-placeholder-count="1">
-                <svg width="{{ ic.s }}" height="{{ ic.s }}" viewBox="0 0 24 24" aria-hidden="true"><path d="{{ ic.d1 }}" fill="{{ ic.f }}" stroke="{{ ic.c }}" stroke-width="1.4" stroke-linejoin="round"/><path d="{{ ic.d2 }}" fill="none" stroke="{{ ic.c }}" stroke-width="1.3" stroke-linecap="round"/></svg>
-              </sc-for>
-              <span class="qt-n">{{ q.name }}</span>
-            </button>
-          </sc-for>
-        </div>
-        <sc-if value="{{ hasQSel }}" hint-placeholder-val="{{ false }}">
-          <div class="qbar">
-            <sc-for list="{{ qsel.icons }}" as="ic" hint-placeholder-count="1">
-              <svg width="{{ ic.s }}" height="{{ ic.s }}" viewBox="0 0 24 24" aria-hidden="true"><path d="{{ ic.d1 }}" fill="{{ ic.f }}" stroke="{{ ic.c }}" stroke-width="1.4" stroke-linejoin="round"/><path d="{{ ic.d2 }}" fill="none" stroke="{{ ic.c }}" stroke-width="1.3" stroke-linecap="round"/></svg>
-            </sc-for>
-            <span class="grow qbar-n">{{ qsel.name }}</span>
-            <button class="qbtn" onClick="{{ qMinus }}" aria-label="{{ T.lessQty }}">−</button>
-            <span class="qval">{{ qsel.qtyTxt }}</span>
-            <button class="qbtn" onClick="{{ qPlus }}" aria-label="{{ T.moreQty }}">+</button>
-            <button class="btn-s" onClick="{{ qAdd }}" aria-label="{{ T.add }}">
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M5 12l5 5L20 7"/></svg>
-            </button>
-          </div>
-        </sc-if>
-      </div>
-
-      </sc-if>
       <!-- رأس القائمة: العنوان + الأدوات -->
       <div class="lhead">
         <div class="grow">
@@ -1141,9 +1164,6 @@
             <input type="file" accept="image/*" style="display:none" onChange="{{ scanReceipt }}">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 2h12v20l-3-2-3 2-3-2-3 2zM9 7h6M9 11h6M9 15h4"/></svg>
           </label>
-          <button class="tool" onClick="{{ startDictation }}" aria-label="{{ T.dictBtn }}" title="{{ T.dictBtn }}">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4"/></svg>
-          </button>
           <button class="tool" onClick="{{ openShopAn }}" aria-label="{{ T.shopAnT }}" title="{{ T.shopAnT }}">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3v18h18M7 15l4-4 3 3 5-6"/></svg>
           </button>
@@ -1179,9 +1199,9 @@
           </div>
           <div class="{{ gridCls }}">
             <sc-for list="{{ g.items }}" as="s" hint-placeholder-count="2">
-              <div class="{{ s.boxCls }}">
+              <div class="{{ s.boxCls }}" onClick="{{ s.rowTap }}">
                 <div class="it-top">
-                  <button class="{{ s.ckCls }}" onClick="{{ s.toggle }}" aria-label="{{ T.bought }}">
+                  <button class="{{ s.ckCls }}" data-nr="1" onClick="{{ s.toggle }}" aria-label="{{ T.bought }}">
                     <sc-if value="{{ s.done }}" hint-placeholder-val="{{ false }}">
                       <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" aria-hidden="true"><path d="M5 12l5 5L20 7"/></svg>
                     </sc-if>
@@ -1189,7 +1209,7 @@
                   <sc-for list="{{ s.icons }}" as="ic" hint-placeholder-count="0">
                     <svg width="{{ ic.s }}" height="{{ ic.s }}" viewBox="0 0 24 24" aria-hidden="true"><path d="{{ ic.d1 }}" fill="{{ ic.f }}" stroke="{{ ic.c }}" stroke-width="1.4" stroke-linejoin="round"/><path d="{{ ic.d2 }}" fill="none" stroke="{{ ic.c }}" stroke-width="1.3" stroke-linecap="round"/></svg>
                   </sc-for>
-                  <button class="{{ s.nameCls }}" onClick="{{ s.edit }}">{{ s.name }}</button>
+                  <button class="{{ s.nameCls }}">{{ s.name }}</button>
                   <sc-if value="{{ s.hasDesc }}" hint-placeholder-val="{{ false }}">
                     <span class="it-desc">{{ s.desc }}</span>
                   </sc-if>
@@ -1197,7 +1217,7 @@
                     <span class="{{ s.priceCls }}">{{ s.priceTxt }}</span>
                   </sc-if>
                   <sc-if value="{{ s.needPrice }}" hint-placeholder-val="{{ false }}">
-                    <button class="needp" onClick="{{ s.setPrice }}">{{ T.setPriceBtn }}</button>
+                    <button class="needp" data-nr="1" onClick="{{ s.setPrice }}">{{ T.setPriceBtn }}</button>
                   </sc-if>
                   <span class="{{ s.byCls }}" title="{{ s.by }}" aria-label="{{ s.byAria }}">{{ s.byInit }}</span>
                 </div>
@@ -1213,9 +1233,13 @@
   </div>
 
   <sc-if value="{{ showFab }}" hint-placeholder-val="{{ true }}">
-    <button class="fab" onClick="{{ openMenu }}" aria-label="{{ T.add }}">
-      <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
-    </button>
+    <sc-if value="{{ trayOpen }}" hint-placeholder-val="{{ false }}"><button class="tray-dim" onClick="{{ closeTray }}" aria-label="{{ T.close }}"></button></sc-if>
+    <button class="{{ tabCls }}" onClick="{{ openTray }}" aria-label="{{ T.add }}"><i></i></button>
+    <div class="{{ trayCls }}">
+      <sc-for list="{{ trayActs }}" as="a" hint-placeholder-count="2">
+        <button class="{{ a.cls }}" onClick="{{ a.go }}" aria-label="{{ a.name }}" title="{{ a.name }}"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="{{ a.sw }}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{ a.path }}"/></svg></button>
+      </sc-for>
+    </div>
   </sc-if>
 
   <nav class="nav" aria-label="{{ T.navAria }}">
@@ -1323,6 +1347,7 @@
 
       <!-- بطاقة -->
       <sc-if value="{{ isCardSheet }}" hint-placeholder-val="{{ false }}">
+        <div class="cf-prev"><div class="cfw" html="{{ cfPreview }}"></div></div>
         <p class="lbl">{{ T.cardKind }}</p>
         <div class="chips">
           <sc-for list="{{ cfKinds }}" as="c" hint-placeholder-count="4">
@@ -1365,6 +1390,19 @@
           <label class="lbl" for="cExp">{{ T.cardExp }}</label>
           <input id="cExp" class="in-s" type="date" value="{{ cf.exp }}" onChange="{{ cfExp }}">
         </sc-if>
+        <sc-if value="{{ cfPersonal }}" hint-placeholder-val="{{ false }}">
+          <p class="lbl">{{ T.cfCountryLbl }}</p>
+          <div class="chips"><sc-for list="{{ cfCountries }}" as="c" hint-placeholder-count="4"><button class="{{ c.cls }}" onClick="{{ c.sel }}">{{ c.name }}</button></sc-for></div>
+          <sc-if value="{{ hasNidHint }}" hint-placeholder-val="{{ false }}"><p class="t2" style="font-size:12px;margin:0">📅 {{ cfNidHint }}</p></sc-if>
+          <label class="lbl">{{ T.cfNameLbl }}<input class="in-s" value="{{ cf.fname }}" onChange="{{ cfFname }}"></label>
+          <label class="lbl">{{ T.cfAddrLbl }}<input class="in-s" value="{{ cf.addr }}" onChange="{{ cfAddr }}"></label>
+          <div class="row" style="gap:8px"><label class="lbl grow">{{ T.cfDobLbl }}<input class="in-s" type="date" value="{{ cf.dob }}" onChange="{{ cfDob }}"></label><label class="lbl grow">{{ T.cfIssLbl }}<input class="in-s" type="date" value="{{ cf.iss }}" onChange="{{ cfIss }}"></label></div>
+          <sc-if value="{{ cfIdLike }}" hint-placeholder-val="{{ false }}"><label class="btn-g filebtn">{{ T.cfPicBtn }}<sc-if value="{{ cfHasPic }}" hint-placeholder-val="{{ false }}"> {{ T.photoAdded }}</sc-if><input type="file" accept="image/*" style="display:none" onChange="{{ cfPic }}"></label></sc-if>
+        </sc-if>
+        <p class="lbl">{{ T.cfTplLbl }}</p>
+        <div class="chips"><sc-for list="{{ cfTpls }}" as="c" hint-placeholder-count="5"><button class="{{ c.cls }}" onClick="{{ c.sel }}">{{ c.name }}</button></sc-for></div>
+        <p class="lbl">{{ T.cfStyleLbl }}</p>
+        <div class="chips"><sc-for list="{{ cfFaces }}" as="c" hint-placeholder-count="2"><button class="{{ c.cls }}" onClick="{{ c.sel }}">{{ c.n }}</button></sc-for></div>
         <div class="row" style="gap:8px">
           <label class="btn-g filebtn" style="flex:1">{{ T.frontPhoto }}
             <sc-if value="{{ cfHasFront }}" hint-placeholder-val="{{ false }}"> {{ T.photoAdded }}</sc-if>
@@ -1518,6 +1556,7 @@
 
       <sc-if value="{{ isChore }}" hint-placeholder-val="{{ false }}">
         <input class="in" value="{{ chfv.text }}" onChange="{{ chfv.onText }}" aria-label="{{ T.choresT }}">
+        <input class="in-s" placeholder="{{ T.noteOptPh }}" value="{{ chfv.note }}" onChange="{{ chfv.onNote }}">
         <div class="chips"><sc-for list="{{ chfv.cats }}" as="c" hint-placeholder-count="4"><button class="{{ c.cls }}" onClick="{{ c.sel }}">{{ c.name }}</button></sc-for></div>
         <p class="lbl">{{ T.priLblT }}</p>
         <div class="chips"><sc-for list="{{ chfv.pri }}" as="c" hint-placeholder-count="3"><button class="{{ c.cls }}" onClick="{{ c.sel }}">{{ c.name }}</button></sc-for></div>
@@ -1535,6 +1574,30 @@
         <sc-if value="{{ hasPinErr }}" hint-placeholder-val="{{ false }}"><p class="pin-err">{{ pinErr }}</p></sc-if>
         <p class="enc-warn">{{ T.encWarn }}</p>
         <button class="btn" onClick="{{ doEnableEnc }}" disabled="{{ pinBusy }}">🔐 {{ T.encGo }}</button>
+      </sc-if>
+      <sc-if value="{{ ch.isChDone }}" hint-placeholder-val="{{ false }}">
+        <p class="t1" style="margin:0">✓ {{ ch.chDoneTxt }}</p>
+        <p class="t2" style="font-size:12.5px;margin:0">{{ T.chCostQ }}</p>
+        <input class="price-in" type="number" inputmode="decimal" placeholder="0" value="{{ ch.chDoneAmt }}" onChange="{{ ch.onChDoneAmt }}">
+        <div class="row" style="gap:8px"><button class="btn grow" onClick="{{ ch.chDoneSave }}">{{ T.save }}</button><button class="btn-g grow" onClick="{{ ch.chDoneFree }}">{{ T.noCost }}</button></div>
+      </sc-if>
+      <sc-if value="{{ isQpEdit }}" hint-placeholder-val="{{ false }}">
+        <p class="t2" style="font-size:12px;margin:0">{{ T.qpNote }}</p>
+        <sc-if value="{{ qpCustom }}" hint-placeholder-val="{{ false }}">
+          <div class="card" style="gap:2px;padding:6px 10px" data-dl="qp">
+            <sc-for list="{{ qpSel }}" as="q" hint-placeholder-count="3">
+              <div class="ccr" data-di="{{ q.id }}"><span class="dgrip"><svg width="12" height="16" viewBox="0 0 12 16" fill="currentColor" aria-hidden="true"><circle cx="3" cy="3" r="1.4"/><circle cx="9" cy="3" r="1.4"/><circle cx="3" cy="8" r="1.4"/><circle cx="9" cy="8" r="1.4"/><circle cx="3" cy="13" r="1.4"/><circle cx="9" cy="13" r="1.4"/></svg></span>
+                <sc-for list="{{ q.icons }}" as="ic" hint-placeholder-count="1"><svg width="{{ ic.s }}" height="{{ ic.s }}" viewBox="0 0 24 24" aria-hidden="true"><path d="{{ ic.d1 }}" fill="{{ ic.f }}" stroke="{{ ic.c }}" stroke-width="1.4" stroke-linejoin="round"/><path d="{{ ic.d2 }}" fill="none" stroke="{{ ic.c }}" stroke-width="1.4" stroke-linecap="round"/></svg></sc-for>
+                <span class="grow" style="font-size:14px">{{ q.name }}</span>
+                <button class="icb-s" onClick="{{ q.rm }}" aria-label="{{ T.del }}"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+              </div>
+            </sc-for>
+          </div>
+          <button class="lnk" onClick="{{ qpReset }}" style="align-self:flex-start">↺ {{ T.qpResetT }}</button>
+        </sc-if>
+        <p class="lbl">{{ T.qpAddT }}</p>
+        <input class="in-s" placeholder="{{ T.qpSearch }}" value="{{ qpQ }}" onChange="{{ onQpQ }}">
+        <div class="chips"><sc-for list="{{ qpAll }}" as="q" hint-placeholder-count="8"><button class="chip" onClick="{{ q.add }}">+ {{ q.name }}</button></sc-for></div>
       </sc-if>
       <sc-if value="{{ isChCats }}" hint-placeholder-val="{{ false }}">
         <p class="t2" style="font-size:12px;margin:0">{{ T.catsNote }}</p>
@@ -1564,6 +1627,7 @@
         <button class="btn" onClick="{{ saveTodo }}">{{ T.save }}</button>
       </sc-if>
       <sc-if value="{{ isDossier }}" hint-placeholder-val="{{ false }}">
+        <div class="tabs" style="margin:0"><sc-for list="{{ dos.people }}" as="c" hint-placeholder-count="3"><button class="{{ c.cls }}" onClick="{{ c.sel }}">{{ c.name }}</button></sc-for></div>
         <button class="btn" onClick="{{ dos.add }}">+ {{ T.dosAddBtn }}</button>
         <sc-if value="{{ dos.has }}" hint-placeholder-val="{{ false }}">
           <div class="chips"><sc-for list="{{ dos.cats }}" as="c" hint-placeholder-count="3"><button class="{{ c.cls }}" onClick="{{ c.sel }}">{{ c.name }}</button></sc-for></div>
@@ -1583,7 +1647,7 @@
         <div class="chips"><sc-for list="{{ dosf.cats }}" as="c" hint-placeholder-count="6"><button class="{{ c.cls }}" onClick="{{ c.sel }}">{{ c.name }}</button></sc-for></div>
         <label class="lbl">{{ T.dosTitleLbl }}<input class="in-s" value="{{ dosf.title }}" onChange="{{ dosf.onTitle }}" placeholder="{{ T.dosTitlePh }}"></label>
         <label class="lbl">{{ T.expDate }}<input class="in-s" type="date" value="{{ dosf.d }}" onChange="{{ dosf.onD }}"></label>
-        <label class="snap">📷 {{ T.dosPhotos }}<input type="file" accept="image/*" multiple="true" onChange="{{ dosf.onPages }}" style="display:none"></label>
+        <label class="snap">📷 {{ T.dosPhotos }}<input type="file" accept="image/*,application/pdf" multiple="true" onChange="{{ dosf.onPages }}" style="display:none"></label>
         <sc-if value="{{ dosf.hasPages }}" hint-placeholder-val="{{ false }}">
           <div class="dos-pages"><sc-for list="{{ dosf.pages }}" as="p" hint-placeholder-count="2"><span class="dos-pg"><img src="{{ p.img }}" alt=""><button onClick="{{ p.del }}" aria-label="{{ T.del }}">×</button></span></sc-for></div>
         </sc-if>
@@ -1598,13 +1662,16 @@
         <sc-if value="{{ dv.multi }}" hint-placeholder-val="{{ false }}">
           <div class="row" style="justify-content:center;gap:14px"><button class="qbtn" onClick="{{ dv.prev }}">›</button><span class="t1">{{ dv.pageTxt }}</span><button class="qbtn" onClick="{{ dv.next }}">‹</button></div>
         </sc-if>
-        <div class="row" style="gap:8px">
-          <button class="btn-g grow" style="min-height:44px;display:flex;gap:6px;align-items:center;justify-content:center" onClick="{{ dv.share }}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="5" r="2.6"/><circle cx="6" cy="12" r="2.6"/><circle cx="18" cy="19" r="2.6"/><path d="M8.3 10.8l7.4-4.4M8.3 13.2l7.4 4.4"/></svg>{{ T.sharePage }}</button>
-          <sc-if value="{{ dv.canEdit }}" hint-placeholder-val="{{ true }}"><label class="btn-g grow filebtn" style="min-height:44px">+ {{ T.addPage }}<input type="file" accept="image/*" multiple="true" onChange="{{ dv.addPage }}" style="display:none"></label></sc-if>
+        <div class="icrow">
+          <button class="icb" onClick="{{ dv.back }}" aria-label="{{ T.dossierT }}" title="{{ T.dossierT }}"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
+          <span class="grow"></span>
+          <button class="icb" onClick="{{ dv.share }}" aria-label="{{ T.sharePage }}" title="{{ T.sharePage }}"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM6 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM18 22a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM8.6 13.5l6.8 4M15.4 6.5l-6.8 4"/></svg></button>
+          <sc-if value="{{ dv.canEdit }}" hint-placeholder-val="{{ true }}">
+            <label class="icb" aria-label="{{ T.addPage }}" title="{{ T.addPage }}"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><input type="file" accept="image/*,application/pdf" multiple="true" onChange="{{ dv.addPage }}" style="display:none"></label>
+            <button class="icb" onClick="{{ dv.delPage }}" aria-label="{{ T.delPage }}" title="{{ T.delPage }}"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M6 7l1 13h10l1-13M9 7V4h6v3"/></svg></button>
+            <button class="icb icb-del" onClick="{{ dv.delAll }}" aria-label="{{ T.delAllPages }}" title="{{ T.delAllPages }}"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg></button>
+          </sc-if>
         </div>
-        <sc-if value="{{ dv.canEdit }}" hint-placeholder-val="{{ true }}">
-          <div class="row" style="gap:8px"><button class="chip" style="gap:6px" onClick="{{ dv.delPage }}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg> {{ T.delPage }}</button><button class="icb icb-del" onClick="{{ dv.delAll }}" aria-label="{{ T.delAllPages }}" title="{{ T.delAllPages }}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg></button><button class="chip" style="margin-inline-start:auto" onClick="{{ dv.back }}">‹ {{ T.dossierT }}</button></div>
-        </sc-if>
       </sc-if>
       <sc-if value="{{ isGroups }}" hint-placeholder-val="{{ false }}">
         <p class="t2" style="font-size:12.5px">{{ T.groupsNote }}</p>
@@ -1875,8 +1942,11 @@
               <sc-if value="{{ r.isRecR }}" hint-placeholder-val="{{ false }}">
                 <div class="rv-sub"><input class="in-s" type="date" value="{{ r.date }}" onChange="{{ r.onDate }}"></div>
               </sc-if>
+              <sc-if value="{{ r.isAskR }}" hint-placeholder-val="{{ false }}">
+                <div class="rv-sub" style="flex-wrap:wrap"><sc-for list="{{ r.askOpts }}" as="o" hint-placeholder-count="3"><button class="chip" onClick="{{ o.sel }}">{{ o.name }}</button></sc-for></div>
+              </sc-if>
               <sc-if value="{{ r.isTimerR }}" hint-placeholder-val="{{ false }}">
-                <div class="rv-sub">
+                <div class="rv-sub"><span class="t2" style="font-size:11px">{{ r.minHint }}</span>
                   <button class="qbtn" onClick="{{ r.minMinus }}" aria-label="{{ T.lessQty }}">−</button>
                   <span class="qval">{{ r.minTxt }}</span>
                   <button class="qbtn" onClick="{{ r.minPlus }}" aria-label="{{ T.moreQty }}">+</button>
@@ -1896,6 +1966,7 @@
       <sc-if value="{{ isPrice }}" hint-placeholder-val="{{ false }}">
         <p class="t2">{{ priceItemLine }}</p>
         <input class="price-in" type="number" inputmode="decimal" aria-label="{{ T.amount }}" placeholder="0" value="{{ priceDraft }}" onChange="{{ onPrice }}">
+        <sc-if value="{{ hasPriceHint }}" hint-placeholder-val="{{ false }}"><p class="t2" style="font-size:12px;margin:0">💡 {{ priceHint }}</p></sc-if>
         <div class="chips">
           <sc-for list="{{ priceQuick }}" as="q" hint-placeholder-count="4">
             <button class="chip" onClick="{{ q.sel }}">{{ q.name }}</button>
@@ -1920,6 +1991,11 @@
         <p class="lbl">{{ T.zoomLbl }}</p>
         <div class="zrow"><sc-for list="{{ zoomChips }}" as="c" hint-placeholder-count="5"><button class="{{ c.cls }}" onClick="{{ c.sel }}">{{ c.name }}</button></sc-for></div>
         <p class="t2" style="font-size:11.5px;margin-top:-6px">{{ T.zoomHint }}</p>
+        <p class="lbl">{{ T.trayLbl }}</p>
+        <div class="chips"><sc-for list="{{ trayChoices }}" as="c" hint-placeholder-count="5"><button class="{{ c.cls }}" onClick="{{ c.sel }}">{{ c.name }}</button></sc-for></div>
+        <p class="lbl">{{ T.trayTimeLbl }}</p>
+        <div class="chips"><sc-for list="{{ trayTimes }}" as="c" hint-placeholder-count="3"><button class="{{ c.cls }}" onClick="{{ c.sel }}">{{ c.name }}</button></sc-for></div>
+        <div class="row" style="justify-content:space-between;margin-top:6px"><span class="t2" style="font-size:12.5px">{{ verTxt }}</span><button class="lnk" onClick="{{ checkUpdNow }}">↻ {{ T.checkUpdT }}</button></div>
         <p class="lbl">{{ T.langLbl }}</p>
         <div class="seg2">
           <button class="{{ langArCls }}" onClick="{{ setAr }}">العربية</button>
@@ -1985,6 +2061,11 @@
               <span class="grow"><span class="t1" style="display:block">{{ m.name }}</span><span class="t2" style="font-size:11.5px">{{ m.sub }}</span></span>
               <sc-if value="{{ m.canRemove }}" hint-placeholder-val="{{ false }}"><button class="icb-s" onClick="{{ m.remove }}" aria-label="{{ T.del }}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg></button></sc-if>
             </div>
+            <sc-if value="{{ m.canManage }}" hint-placeholder-val="{{ false }}">
+              <div class="fam-x"><div class="chips"><sc-for list="{{ m.roleChips }}" as="c" hint-placeholder-count="4"><button class="{{ c.cls }}" onClick="{{ c.sel }}">{{ c.name }}</button></sc-for></div>
+                <sc-if value="{{ m.canPerm }}" hint-placeholder-val="{{ false }}"><button class="lay-r lay-s" style="padding-inline-start:0" onClick="{{ m.togglePerm }}"><span class="grow">{{ m.permTxt }}</span><span class="{{ m.permCls }}"><i></i></span></button></sc-if>
+              </div>
+            </sc-if>
           </sc-for>
         </div>
         <p class="h" style="margin:4px 0 0">{{ T.addPersonT }}</p>
@@ -2298,31 +2379,31 @@
     </div>
   </sc-if>
   <sc-if value="{{ isFull }}" hint-placeholder-val="{{ false }}">
-    <div class="fs" role="dialog" aria-label="{{ fv.title }}">
-      <div class="fs-top">
-        <button class="fs-x" onClick="{{ fv.closeFull }}" aria-label="{{ T2.closeCard }}">✕</button>
-        <p class="grow fs-t">{{ fv.title }} · {{ fv.whoPill }}</p>
+    <div class="fv" role="dialog" aria-label="{{ fv.title }}">
+      <button class="fv-dim" onClick="{{ fv.closeFull }}" aria-label="{{ T2.closeCard }}"></button>
+      <p class="fv-hint">{{ fv.title }} · {{ fv.whoPill }}</p>
+      <div class="fv-stage" onClick="{{ fv.flip }}" onPointerDown="{{ fv.down }}" onPointerMove="{{ fv.move }}" onPointerUp="{{ fv.up }}" onPointerLeave="{{ fv.up }}" onContextMenu="{{ fv.menu }}">
+        <div class="{{ fv.flipCls }}">
+          <div class="fv-face fv-a"><div class="cfw" html="{{ fv.vFront }}"></div></div>
+          <div class="fv-face fv-b"><div class="cfw" html="{{ fv.vBack }}"></div></div>
+        </div>
       </div>
-      <div class="fs-stage" onPointerDown="{{ fv.down }}" onPointerMove="{{ fv.move }}" onPointerUp="{{ fv.up }}" onPointerLeave="{{ fv.up }}" onContextMenu="{{ fv.menu }}">
-        <sc-if value="{{ fv.fHasImg }}" hint-placeholder-val="{{ false }}">
-          <img class="{{ fv.imgCls }}" src="{{ fv.fImg }}" alt="{{ fv.title }}">
-        </sc-if>
-        <sc-if value="{{ fv.fNoImg }}" hint-placeholder-val="{{ true }}">
-          <div class="{{ fv.wcCls }} wc-big">
-            <div class="wc-top"><div class="grow"><p class="wc-t">{{ fv.cardName }}</p><p class="wc-i">{{ fv.issuer }}</p></div><span class="wc-pill">{{ fv.whoPill }}</span></div>
-            <sc-if value="{{ fv.isBank }}" hint-placeholder-val="{{ false }}"><span class="wc-chip"></span></sc-if>
-            <div class="wc-bot"><span class="wc-n">{{ fv.faceNum }}</span><span class="wc-e">{{ fv.expShort }}</span></div>
-          </div>
-          <p class="fs-note">{{ T2.noPhoto }}</p>
-        </sc-if>
-      </div>
-      <div class="fs-bar">
-        <button class="{{ fv.frontCls }}" onClick="{{ fv.toFront }}">{{ T.front }}</button>
-        <button class="{{ fv.backCls }}" onClick="{{ fv.toBack }}">{{ T.back }}</button>
-        <button class="fs-b" onClick="{{ fv.rotate }}">⟳ {{ T2.rotate }}</button>
-        <button class="fs-b" onClick="{{ fv.copy }}">{{ T.copy }}</button>
+      <div class="fv-tools">
+        <button class="fvb" onClick="{{ fv.flip }}" aria-label="{{ T.back }}" title="{{ T.back }}"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 0 1 15.5-6.2L21 8M21 3v5h-5M21 12a9 9 0 0 1-15.5 6.2L3 16M3 21v-5h5"/></svg></button>
+        <sc-if value="{{ fv.hasPhotos }}" hint-placeholder-val="{{ false }}"><button class="{{ fv.photoCls }}" onClick="{{ fv.togglePhoto }}" aria-label="{{ T.frontPhoto }}" title="{{ T.frontPhoto }}"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h3l2-3h6l2 3h3v13H4zM12 17a4 4 0 1 0 0-8 4 4 0 0 0 0 8z"/></svg></button></sc-if>
+        <sc-if value="{{ fv.canReveal }}" hint-placeholder-val="{{ false }}"><button class="{{ fv.revealCls }}" onClick="{{ fv.toggleReveal }}" aria-label="{{ fv.revealTxt }}" title="{{ fv.revealTxt }}"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z"/></svg></button></sc-if>
+        <button class="fvb" onClick="{{ fv.copy }}" aria-label="{{ T.copy }}" title="{{ T.copy }}"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 9h11v11H9zM5 15V5a2 2 0 0 1 2-2h10"/></svg></button>
+        <button class="fvb" onClick="{{ fv.shareCard }}" aria-label="{{ T.share }}" title="{{ T.share }}"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM6 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM18 22a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM8.6 13.5l6.8 4M15.4 6.5l-6.8 4"/></svg></button>
+        <sc-if value="{{ fv.hasTel }}" hint-placeholder-val="{{ false }}"><a class="fvb" href="{{ fv.telHref }}" aria-label="{{ T.callBank }}" title="{{ T.callBank }}"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"/></svg></a></sc-if>
+        <button class="fvb" onClick="{{ fv.edit }}" aria-label="{{ T.editCard }}" title="{{ T.editCard }}"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg></button>
+        <button class="fvb" onClick="{{ fv.delFull }}" aria-label="{{ T.del }}" title="{{ T.del }}"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg></button>
       </div>
     </div>
+  </sc-if>
+  <sc-if value="{{ hasCfm }}" hint-placeholder-val="{{ false }}">
+    <div class="cfm"><button class="cfm-dim" onClick="{{ cfmNo }}" aria-label="{{ T.close }}"></button>
+      <div class="cfm-box" role="alertdialog"><div class="cfm-ic">🗑️</div><p class="cfm-t">{{ cfmText }}</p>
+        <div class="row" style="gap:8px"><button class="btn-g grow" onClick="{{ cfmNo }}">{{ T.cancel }}</button><button class="btn btn-danger grow" onClick="{{ cfmOk }}">{{ cfmYes }}</button></div></div></div>
   </sc-if>
   <sc-if value="{{ hasToast }}" hint-placeholder-val="{{ false }}">
     <div class="toast" role="status">{{ toast }}</div>

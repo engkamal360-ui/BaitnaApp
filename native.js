@@ -161,3 +161,10 @@ export async function pickPhone() {
   const r = await ContactPicker.pick();
   return { name: (r && r.name) || '', phone: (r && r.phone) || '' };
 }
+
+// Android hardware/gesture back: close whatever is open instead of leaving the app
+import { App as CapApp } from '@capacitor/app';
+export function onBack(handler) {
+  if (!isNative) return;
+  CapApp.addListener('backButton', () => { if (!handler()) CapApp.minimizeApp().catch(() => {}); }).catch(() => {});
+}

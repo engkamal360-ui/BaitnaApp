@@ -11,9 +11,12 @@ const iso = (d) => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, 
 const hm = (h, m) => String(h).padStart(2, '0') + ':' + String(m || 0).padStart(2, '0');
 
 const RX = {
-  timer: /(مؤقت|تايمر|منبه|ذكرني بعد|نبهني بعد)/,
+  timer: /(مؤقت|تايمر|منبه|ذكرني بعد|نبهني بعد|شغل|شغّل|اضبط|ظبط)/,
   med: /(دوا|دواء|علاج|حباي|حبه|حبة|قرص|اقراص|شراب|برشام|كبسول|مضاد|نقط|بخاخ)/,
   appt: /(دكتور|دكتوره|دكتورة|د\.|طبيب|كشف|حجز|موعد|معاد|ميعاد|تطعيم|فاكسين|فاتورة|فاتوره|تجديد|قسط|اشتراك|اجتماع|مقابلة|مقابله|عيادة|عياده|تحليل|اشعة|أشعة|سونار|جلسة|جلسه|مدرسة|عزومة|فرح)/,
+  cook: /(اغلي|بغلي|هغلي|غليت|ابدا اغلي|اسلق|بسلق|هسلق|سلقت|اطبخ|بطبخ|هطبخ|طبخت|في الفرن|فالفرن|عالفرن|الفرن|اشوي|بشوي|هشوي|اقلي|بقلي|هقلي|احمر|بحمر|هحمر|اسوي|بسوي|على النار|عالنار|عالبوتجاز|اسخن|بسخن|هسخن|اعجن|بعجن|اخمر|بخمر|انقع|بنقع)/,
+  buy: /(اشتري|هشتري|نشتري|هات|هاتي|جيب|جيبي|هجيب|محتاج|محتاجين|ناقص|ناقصين|خلص|خلصت|خلصان|عايزين|نجيب|لازم نجيب)/,
+  doing: /(^|\s)(بدات|بديت|ابتديت|عملت|حطيت|شلت|رحت|جيت|خلصت|ابتدي|هبدا|ببدا)(\s|$)/,
   when: /(النهارده|النهاردة|اليوم|بكرة|بكره|غدا|غداً|بعد بكرة|بعد بكره|بعد غد|يوم\s|الساعة|الساعه|الاسبوع الجاي|الشهر الجاي)/
 };
 
@@ -85,9 +88,13 @@ export function shopFromPhrase(ph, guessCat) {
   let qty = null, unit = null; const rest = [];
   toLatin(ph).split(/\s+/).forEach((w) => { if (/^\d+(\.\d+)?$/.test(w)) qty = parseFloat(w); else if (W[w] != null && qty == null) qty = W[w]; else if (UW[w] && !unit) unit = UW[w]; else rest.push(w); });
   if (unit && qty == null) qty = 1;
-  const name = clean(rest.join(' '));
+  const name = clean(rest.join(' ').replace(/(^|\s)(هات|هاتي|جيب|جيبي|هجيب|نجيب|اشتري|هشتري|نشتري|محتاج|محتاجين|ناقص|ناقصين|عايز|عايزين|عاوزين|لازم|كمان|ضيف|اضف|زود)(?=\s|$)/g, ' '));
   return { type: 'shop', name, qty, unit, cat: guessCat(name), note: null };
 }
+
+const FOOD = [[/(لبن|حليب)/, 'غلي اللبن', 10], [/(رز|أرز|ارز)/, 'الرز', 20], [/(مكرونة|مكرونه|باستا)/, 'المكرونة', 10], [/(بيض)/, 'سلق البيض', 10],
+        [/(فراخ|فرخة|دجاج)/, 'الفراخ', 45], [/(لحمة|لحمه|لحم)/, 'اللحمة', 60], [/(كيك|كيكة|كيكه|بسكوت|جاتوه)/, 'الكيك', 35], [/(بطاطس)/, 'البطاطس', 15],
+        [/(فول)/, 'الفول', 30], [/(شاي|قهوة|قهوه|مية|مياه|ماية)/, 'غلي المية', 5], [/(عجين|عجينة|عجينه)/, 'تخمير العجين', 60], [/(سمك)/, 'السمك', 20], [/(خضار|شوربة|شوربه)/, 'الشوربة', 25]];
 
 export function localCommand(text, ctx, guessCat) {
   const actions = [];
@@ -103,11 +110,24 @@ export function localCommand(text, ctx, guessCat) {
       let name = c.replace(m[0], ' ').replace(/(دفعت|دفعنا|دافع|اتدفع|سددت|جنيه|جنية|ج\.م|ج)(?=\s|$)/g, ' '); if (d) name = name.replace(d.rx, ' ');
       actions.push({ type: 'exp', name: clean(name), amount, ecat: null, date: d ? d.date : ctx.today, who: findWho(c, ctx) }); return;
     }
-    if (RX.timer.test(c) && (m = c.match(/(\d{1,3}|ربع|نص)\s*(دقيق|دقايق|د\b)/))) {
+    if (RX.timer.test(c) && (m = c.match(/(\d{1,3}|ربع|نص)\s*(دقيق\S*|دقايق|د\b)/))) {
       flushShop();
       const mins = /^\d+$/.test(m[1]) ? +m[1] : WORDN[m[1]];
-      const name = clean(c.replace(RX.timer, '').replace(m[0], '').replace(/(شغل|شغّل|ابدأ|ابدا|اعمل|اعملي|لـ|ل)\s*/g, '')) || 'مؤقت';
+      const ff = FOOD.find(([rx]) => rx.test(c));
+      const name = ff ? ff[1] : (clean(c.replace(RX.timer, ' ').replace(m[0], ' ').replace(/(^|\s)(ابدا|اعمل|اعملي|لـ|ل)(?=\s|$)/g, ' ').replace(/(^|\s)لل/g, ' ال')) || 'مؤقت');
       actions.push({ type: 'timer', name, minutes: mins }); return;
+    }
+    // cooking → kitchen timer (sensible default minutes per food, editable in the review)
+    if (RX.cook.test(c) && !RX.buy.test(c) && !RX.appt.test(c)) {
+      flushShop();
+      const mm = c.match(/(\d{1,3}|ربع|نص|ساعة|ساعه|ساعتين)\s*(دقيق\S*|دقايق|د\b|ساع\S*)?/);
+      let mins = null;
+      if (mm && mm[2]) { const v = /^\d+$/.test(mm[1]) ? +mm[1] : (WORDN[mm[1]] || 0); mins = /ساع/.test(mm[2]) ? v * 60 : v; }
+      else if (/ساعتين/.test(c)) mins = 120; else if (/(^|\s)(ساعة|ساعه)(\s|$)/.test(c) && !/الساع/.test(c)) mins = 60;
+
+      const f = FOOD.find(([rx]) => rx.test(c));
+      const name = f ? f[1] : (clean(c.replace(RX.cook, ' ').replace(RX.doing, ' ').replace(/\d+(\.\d+)?\s*(كيلو|كجم|لتر|كوب|دقيق\S*|دقايق)?/g, ' ')) || 'الطبخ');
+      actions.push({ type: 'timer', name, minutes: mins || (f ? f[2] : (/فرن/.test(c) ? 30 : 15)), guessed: !mins }); return;
     }
     if (RX.med.test(c) && /(كل|مرة|مرات|مرتين|الساعة|الساعه|يوميا|يومياً|بعد الاكل|قبل)/.test(c) && !/(دكتور|كشف|حجز)/.test(c)) {
       flushShop();
@@ -123,6 +143,8 @@ export function localCommand(text, ctx, guessCat) {
       const cat = /(تطعيم|فاكسين)/.test(c) ? 'vax' : /(فاتورة|فاتوره|تجديد|قسط|اشتراك)/.test(c) ? 'bill' : 'appt';
       actions.push({ type: 'appt', title: title || c, date: d ? d.date : null, time: tm ? tm.time : null, cat, who, note: null }); return;
     }
+    // sounds like "I did / started something" but nothing above matched → ask instead of guessing
+    if (RX.doing.test(' ' + c) && !RX.buy.test(c)) { flushShop(); actions.push({ type: 'ask', text: c }); return; }
     shopBuf.push(c);
   });
   flushShop();

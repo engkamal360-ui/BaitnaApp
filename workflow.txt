@@ -34,3 +34,4 @@ jobs:
           tag_name: build-${{ github.run_number }}
           name: Baitna build ${{ github.run_number }}
           files: baitna.apk
+          body_path: whatsnew.txt

@@ -1,3 +1,4 @@
+import { isPdf, pdfToImages } from './pdfpages.js';
 // بيتنا — Car, home maintenance, warranties, contacts (tab "البيت"), family health profile & measurements, monthly report.
 // PRIVACY: nothing here is ever sent to AI.
 
@@ -760,9 +761,9 @@ export function dossierVals(c, h) {
   const setDf = (o) => c.setState({ dosForm: { ...c.state.dosForm, ...o } });
   const addPages = (e, intoEntry) => {
     const files = Array.from((e.target && e.target.files) || []); if (!files.length) return;
-    c.flash(L('جارٍ تجهيز الصور…', 'Preparing photos…'), 1200);
-    Promise.all(files.map((f) => readImage(f, 1600))).then((imgs) => {
-      const ok = imgs.filter(Boolean); if (!ok.length) return;
+    c.flash(files.some(isPdf) ? L('جارٍ تحويل صفحات الـ PDF…', 'Converting PDF pages…') : L('جارٍ تجهيز الصور…', 'Preparing photos…'), 1500);
+    Promise.all(files.map((f) => isPdf(f) ? pdfToImages(f).catch(() => { c.flash(L('تعذّر فتح ملف الـ PDF', 'Couldn’t open the PDF')); return []; }) : readImage(f, 1600))).then((res) => {
+      const ok = res.flat().filter(Boolean); if (!ok.length) return;
       if (intoEntry) {
         const start = pagesOf(intoEntry).length;
         c.setState({ files: [...(c.state.files || []), ...ok.map((img, i) => ({ id: 'f' + Date.now() + i, eid: intoEntry, who: (c.state.dossier.find((x) => x.id === intoEntry) || {}).who, n: start + i, img, shared: true }))] });
@@ -773,7 +774,7 @@ export function dossierVals(c, h) {
   return {
     isDossier: s.sheet === 'dossier', isDosAdd: s.sheet === 'dosAdd', isDosView: s.sheet === 'dosView' && !!ev,
     openDossier: (id) => c.setState({ sheet: 'dossier', dosWho: id, dosCat: 'all' }),
-    dos: { name: who ? (WHO[who] || '') : '', cats, rows, has: rows.length > 0, empty: entries.length === 0, count: entries.length,
+    dos: { people: PIDS.map((id) => ({ name: id === myId ? L('أنا', 'Me') : (WHO[id] || ''), cls: who === id ? 'tab tab-on' : 'tab', sel: () => c.setState({ dosWho: id, dosCat: 'all' }) })), name: who ? (WHO[who] || '') : '', cats, rows, has: rows.length > 0, empty: entries.length === 0, count: entries.length,
       add: () => c.setState({ sheet: 'dosAdd', dosForm: { cat: 'lab', title: '', d: today, note: '', pages: [], shared: true } }) },
     dosf: { title: df.title || '', d: df.d || '', note: df.note || '', pages: (df.pages || []).map((img, i) => ({ img, del: () => setDf({ pages: c.state.dosForm.pages.filter((x, j) => j !== i) }) })), hasPages: (df.pages || []).length > 0,
       cats: DOS_CATS.map(([k, ar, en]) => ({ name: isAr ? ar : en, cls: df.cat === k ? 'chip-on' : 'chip', sel: () => setDf({ cat: k }) })),
@@ -906,12 +907,15 @@ export function choreVals(c, h) {
   const nm = (id) => id === myId ? L('أنا', 'Me') : (WHO[id] || '');
   const REP = [['none', L('مرة واحدة', 'Once')], ['week', L('كل أسبوع', 'Weekly')], ['month', L('كل شهر', 'Monthly')]];
   const nextDate = (d, r) => { const x = new Date((d || today) + 'T00:00'); if (r === 'week') x.setDate(x.getDate() + 7); else x.setMonth(x.getMonth() + 1); return iso(x); };
-  const finish = (x) => {
-    const st = { chores: c.state.chores.map((y) => y.id === x.id ? { ...y, done: today, doneBy: myId } : y) };
+  // ✓ asks first: did finishing it cost anything? (optional → recorded under Home maintenance)
+  const finish = (x) => c.setState({ sheet: 'chDone', chDone: { id: x.id, amt: '' } });
+  const finishNow = (x, amt) => {
+    const st = { chores: c.state.chores.map((y) => y.id === x.id ? { ...y, done: today, doneBy: myId, cost: amt || null } : y), sheet: null, chDone: null };
+    if (amt) st.log = [...(c.state.log || []), { id: 'e' + Date.now(), kind: 'exp', text: x.text, price: amt, ecat: 'maint', d: today, at: Date.now(), by: myId, who: myId, shared: true, chore: x.id }];
     if (x.rep && x.rep !== 'none') st.chores.push({ ...x, id: 'ch' + Date.now(), done: null, doneBy: null, claimedBy: null, d: nextDate(x.d || today, x.rep), at: Date.now() });
     c.setState(st);
     if (x.by && x.by !== myId) c.nudge(L('تمّت: ', 'Done: ') + x.text, L('مهام البيت', 'Household tasks'), true);
-    c.flash(L('أحسنت! ✓', 'Nice! ✓'));
+    c.flash(amt ? L('أحسنت! ✓ وسُجّل ', 'Nice! ✓ Recorded ') + num(amt) + L(' في المصروفات', ' as an expense') : L('أحسنت! ✓', 'Nice! ✓'));
   };
   const open = all.filter((x) => !x.done && (!x.d || x.d <= iso(new Date(Date.now() + 7 * DAY))))
     .sort((a, b) => priCmp(a, b) || ((a.who === myId || a.claimedBy === myId) ? 0 : 1) - ((b.who === myId || b.claimedBy === myId) ? 0 : 1) || (a.d || '9').localeCompare(b.d || '9') || (a.at || 0) - (b.at || 0));
@@ -921,16 +925,26 @@ export function choreVals(c, h) {
     const late = x.d && x.d < today;
     const cc = catById(catOf(x));
     return { ...priUI(c, x, 'chores', L), dk: x.id, emoji: cc.emoji, text: x.text, mineCls: (owner === myId ? 'ch ch-me' : 'ch') + (late ? ' ch-late' : ''),
-      ownerTxt: owner ? nm(owner) : L('أي حد', 'Anyone'), ownerCls: owner ? 'pp ' + h.pCls(owner) : 'pp pp-any',
-      sub: [x.d ? (late ? L('متأخرة · ', 'late · ') : '') + longDateS(x.d) : '', x.rep && x.rep !== 'none' ? (x.rep === 'week' ? L('🔁 أسبوعياً', '🔁 weekly') : L('🔁 شهرياً', '🔁 monthly')) : '', x.by ? (x.by === myId ? L('أضفتها', 'added by you') : L('أضافها ', 'by ') + nm(x.by)) : ''].filter(Boolean).join(' · '),
-      canTake: !owner, take: () => { upd(x.id, { claimedBy: myId }); c.flash(L('هي عليك 💪', 'It’s yours 💪')); },
+      ownerTxt: owner ? nm(owner) : L('تخصيص', 'Assign'), ownerCls: owner ? 'pp pp-btn ' + h.pCls(owner) : 'pp pp-any pp-btn',
+      openAssign: () => c.setState({ chAssign: c.state.chAssign === x.id ? null : x.id, priOpen: null }), assignOpen: s.chAssign === x.id,
+      assignOpts: [{ id: '', name: L('بدون تخصيص', 'Unassigned') }].concat(PIDS.map((id) => ({ id, name: nm(id) }))).map((p) => ({ name: p.name, cls: (owner || '') === p.id ? 'chip-on' : 'chip',
+        sel: () => { const was = owner; c.setState({ chAssign: null, chores: c.state.chores.map((y) => y.id === x.id ? { ...y, who: p.id || null, claimedBy: null } : y) });
+          if (p.id && p.id !== myId && p.id !== was) c.nudge(L('مهمة لك: ', 'Task for you: ') + x.text, L('مهام البيت', 'Household tasks'), true); } })),
+      sub: [x.note || '', x.d ? (late ? L('متأخرة · ', 'late · ') : '') + longDateS(x.d) : '', x.rep && x.rep !== 'none' ? (x.rep === 'week' ? L('🔁 أسبوعياً', '🔁 weekly') : L('🔁 شهرياً', '🔁 monthly')) : '', x.by ? (x.by === myId ? L('أضفتها', 'added by you') : L('أضافها ', 'by ') + nm(x.by)) : ''].filter(Boolean).join(' · '),
+      canTake: false, take: () => { upd(x.id, { claimedBy: myId }); c.flash(L('هي عليك 💪', 'It’s yours 💪')); },
       done: () => finish(x),
-      edit: () => c.setState({ sheet: 'chore', chf: { id: x.id, pri: priOf(x), cat: catOf(x), text: x.text, who: x.who || '', d: x.d || '', rep: x.rep || 'none' } }),
+      edit: () => c.setState({ sheet: 'chore', chf: { id: x.id, note: x.note || '', pri: priOf(x), cat: catOf(x), text: x.text, who: x.who || '', d: x.d || '', rep: x.rep || 'none' } }),
       del: () => { if (window.confirm(L('حذف هذه المهمة؟', 'Delete this task?'))) c.setState({ chores: c.state.chores.filter((y) => y.id !== x.id) }); } };
   };
   const fcat = s.chFilter && (s.chFilter === 'all' || catIds.has(s.chFilter)) ? s.chFilter : 'all';
   const rows = open.filter((x) => fcat === 'all' || catOf(x) === fcat).map(mk);
-  const todayRows = open.filter((x) => !off.has(catOf(x))).map(mk);
+  const ownerOf = (x) => x.claimedBy || x.who || '';
+  const onlyMine = !!pf.chTodayMine;
+  const todayRows = open.filter((x) => !off.has(catOf(x)) && (!onlyMine || ownerOf(x) === myId)).map(mk);
+  // Home: optionally grouped by person (priority order kept inside each group)
+  const byWho = pf.chGroup === 'who';
+  const groups = byWho ? [...PIDS, ''].map((id) => ({ id, name: id ? nm(id) : L('بدون تخصيص', 'Unassigned'), pCls: id ? 'pp ' + h.pCls(id) : 'pp pp-any',
+    items: open.filter((x) => (fcat === 'all' || catOf(x) === fcat) && ownerOf(x) === id).map(mk) })).filter((g) => g.items.length) : [];
   const catChips = [{ id: 'all', emoji: '', name: L('الكل', 'All') }].concat(cats).map((g) => { const n = g.id === 'all' ? open.length : open.filter((x) => catOf(x) === g.id).length;
     return { name: (g.emoji ? g.emoji + ' ' : '') + g.name + (n ? ' ' + num(n) : ''), cls: fcat === g.id ? 'chip-on' : 'chip', sel: () => c.setState({ chFilter: g.id }), show: g.id === 'all' || n > 0 }; }).filter((x) => x.show);
   const newCat = s.chNewCat && catIds.has(s.chNewCat) ? s.chNewCat : (fcat !== 'all' ? fcat : (cats.find((x) => x.id === 'other') || cats[0] || {}).id);
@@ -959,14 +973,26 @@ export function choreVals(c, h) {
   const board = Object.entries(score).sort((a, b) => b[1] - a[1]).map(([id, n], i) => ({ name: nm(id), n: num(n), medal: ['🥇', '🥈', '🥉'][i] || '' }));
   const add = () => {
     const t = (c.state.chDraft || '').trim(); if (!t) return;
-    c.setState({ chores: [...(c.state.chores || []), { id: 'ch' + Date.now(), cat: newCat, text: t, by: myId, who: null, claimedBy: null, done: null, d: null, rep: 'none', at: Date.now(), shared: true }], chDraft: '' });
+    const who = c.state.chAddWho || null, note = (c.state.chAddNote || '').trim() || null;
+    c.setState({ chores: [...(c.state.chores || []), { id: 'ch' + Date.now(), cat: newCat, text: t, note, by: myId, who, claimedBy: null, done: null, d: null, rep: 'none', at: Date.now(), shared: true }], chDraft: '', chAddWho: null, chAddNote: '' });
+    if (who && who !== myId) c.nudge(L('مهمة لك: ', 'Task for you: ') + t, L('مهام البيت', 'Household tasks'), true);
   };
   const f = s.chf || {};
   const setF = (o) => c.setState({ chf: { ...c.state.chf, ...o } });
   const mineOpen = open.filter((x) => (x.claimedBy || x.who) === myId).length;
   return {
     ch: { rows, has: rows.length > 0, top: todayRows.slice(0, 4), more: todayRows.length > 4, moreTxt: L('+ ' + num(todayRows.length - 4) + ' مهام أخرى', '+' + (todayRows.length - 4) + ' more'),
-      catChips, hasCats: catChips.length > 2, newCatChips, catRows, openCats: () => c.setState({ sheet: 'chcats' }),
+      catChips, hasCats: catChips.length > 2, newCatChips,
+      byWho, byPri: !byWho, groups,
+      viewChips: [['pri', L('حسب الأولوية', 'By priority')], ['who', L('حسب الشخص', 'By person')]].map(([k, n]) => ({ name: n, cls: (pf.chGroup || 'pri') === k ? 'tab tab-on' : 'tab', sel: () => c.setPref({ chGroup: k }) })),
+      mineChips: [[false, L('كل المهام', 'All')], [true, L('المسندة لي فقط', 'Only mine')]].map(([v, n]) => ({ name: n, cls: onlyMine === v ? 'chip-on' : 'chip', sel: () => c.setPref({ chTodayMine: v }) })),
+      todayEmptyMine: onlyMine && todayRows.length === 0,
+      drafting: !!(s.chDraft || '').trim(), addNote: s.chAddNote || '', onAddNote: (e) => c.setState({ chAddNote: e.target.value }),
+      addWho: [{ id: '', name: L('أي حد', 'Anyone') }].concat(PIDS.map((id) => ({ id, name: nm(id) }))).map((p) => ({ name: p.name, cls: (s.chAddWho || '') === p.id ? 'chip-on' : 'chip', sel: () => c.setState({ chAddWho: p.id || null }) })),
+      todayOpen: !pf.chTodayClosed, todayClosed: !!pf.chTodayClosed, toggleToday: () => c.setPref({ chTodayClosed: !c.myPrefs().chTodayClosed }), arrowCls: pf.chTodayClosed ? 'chev' : 'chev chev-up',
+      ...(() => { const d = s.chDone && all.find((x) => x.id === s.chDone.id); return { isChDone: s.sheet === 'chDone' && !!d, chDoneTxt: d ? d.text : '', chDoneAmt: (s.chDone && s.chDone.amt) || '',
+        onChDoneAmt: (e) => c.setState({ chDone: { ...c.state.chDone, amt: e.target.value } }),
+        chDoneFree: () => d && finishNow(d, null), chDoneSave: () => { const a = parseFloat(String((c.state.chDone || {}).amt || '').replace(/[٠-٩]/g, (z) => '٠١٢٣٤٥٦٧٨٩'.indexOf(z))); if (d) finishNow(d, !isNaN(a) && a > 0 ? a : null); } }; })(), catRows, openCats: () => c.setState({ sheet: 'chcats' }),
       ccDraft: s.ccDraft || '', ccEmoji: s.ccEmoji || '', onCcDraft: (e) => c.setState({ ccDraft: e.target.value }), onCcEmoji: (e) => c.setState({ ccEmoji: e.target.value }), addCat,
       hiddenCatsTxt: off.size ? L('أقسام مخفية من «اليوم»: ', 'Hidden from Today: ') + cats.filter((g) => off.has(g.id)).map((g) => g.emoji + ' ' + g.name).join('، ') : '', hasHiddenCats: off.size > 0,
       count: rows.length ? L(num(rows.length) + ' مفتوحة' + (mineOpen ? ' · ' + num(mineOpen) + ' عليك' : ''), rows.length + ' open' + (mineOpen ? ' · ' + mineOpen + ' yours' : '')) : L('لا توجد مهام مفتوحة 👌', 'Nothing open 👌'),
@@ -978,12 +1004,12 @@ export function choreVals(c, h) {
     chfv: { text: f.text || '', d: f.d || '', onText: (e) => setF({ text: e.target.value }), onD: (e) => setF({ d: e.target.value }),
       who: [['', L('أي حد', 'Anyone')]].concat(PIDS.map((id) => [id, nm(id)])).map(([id, n]) => ({ name: n, cls: (f.who || '') === id ? 'chip-on' : 'chip', sel: () => setF({ who: id }) })),
       rep: REP.map(([k, n]) => ({ name: n, cls: (f.rep || 'none') === k ? 'chip-on' : 'chip', sel: () => setF({ rep: k }) })),
-      cats: cats.map((g) => ({ name: g.emoji + ' ' + g.name, cls: f.cat === g.id ? 'chip-on' : 'chip', sel: () => setF({ cat: g.id }) })),
+      cats: cats.map((g) => ({ name: g.emoji + ' ' + g.name, cls: f.cat === g.id ? 'chip-on' : 'chip', sel: () => setF({ cat: g.id }) })), note: f.note || '', onNote: (e) => setF({ note: e.target.value }),
       pri: PRI_SHEET(L, f.pri, setF) },
     saveChore: () => {
       const v = c.state.chf; const t = (v.text || '').trim(); if (!t) return;
       const old = c.state.chores.find((x) => x.id === v.id) || {};
-      c.setState({ chores: c.state.chores.map((x) => x.id === v.id ? { ...x, pri: v.pri && v.pri !== 'n' ? v.pri : null, cat: v.cat || x.cat, text: t, who: v.who || null, claimedBy: v.who ? null : x.claimedBy, d: v.d || null, rep: v.rep || 'none' } : x), sheet: null });
+      c.setState({ chores: c.state.chores.map((x) => x.id === v.id ? { ...x, note: (v.note || '').trim() || null, pri: v.pri && v.pri !== 'n' ? v.pri : null, cat: v.cat || x.cat, text: t, who: v.who || null, claimedBy: v.who ? null : x.claimedBy, d: v.d || null, rep: v.rep || 'none' } : x), sheet: null });
       if (v.who && v.who !== myId && v.who !== old.who) c.nudge(L('مهمة لك: ', 'Task for you: ') + t, L('مهام البيت', 'Household tasks'), true);
     },
     choreTitle: L('مهمة للبيت', 'Household task'), chcatsTitle: L('أقسام مهام البيت', 'Task categories')

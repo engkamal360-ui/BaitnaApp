@@ -6,7 +6,7 @@ const te = new TextEncoder(), td = new TextDecoder();
 const b64 = (u8) => { let s = ''; for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000)); return btoa(s); };
 const unb64 = (s) => { const b = atob(s); const u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return u; };
 
-export const SECRET = ['num', 'iban', 'acct', 'front', 'back'];
+export const SECRET = ['num', 'iban', 'acct', 'front', 'back', 'fname', 'addr', 'dob', 'pic', 'iss', 'gender'];
 export const supported = () => !!(window.crypto && crypto.subtle && window.indexedDB);
 export const newSalt = () => b64(crypto.getRandomValues(new Uint8Array(16)));
 

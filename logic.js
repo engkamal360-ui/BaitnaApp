@@ -5,7 +5,10 @@ import * as AI from './ai.js';
 import { localCommand } from './voice.js';
 import { installDrag } from './drag.js';
 import * as CR from './crypt.js';
+import { BUILD, APK_URL, latestRelease } from './updates.js';
+import { cardFaceHTML, tplOf, egNid, TPLS, COUNTRIES } from './cardface.js';
 import { homeVals, healthVals, reportVals, shopAnalysisVals, dossierVals, todoVals, todoReminders, choreVals, choreReminders, extraReminders, maintDueList, setExtraFor } from './home.js';
+import { onBack } from './native.js';
 import { speak as nSpeak, scheduleTimer, cancelTimer, syncReminders, biometricUnlock, readImage, setupNative } from './native.js';
 
 const STORE = 'baitna.v1';
@@ -170,6 +173,7 @@ export default class Component extends DCLogic {
       this.unsubs.push(S.watchKind(fam.id, a.uid, kind, (items) => {
         if (kind === 'cards') { this.rawCards = items; this.ready.cards = true; this.applyCards(); return; }
         this.synced[kind] = new Map(items.map((i) => [String(i.id), sjson(i)]));
+        this.serverItems = this.serverItems || {}; this.serverItems[kind] = items;
         this.ready[kind] = true;
         this.setState({ [kind]: items });
       }));
@@ -185,6 +189,28 @@ export default class Component extends DCLogic {
       this.setState({ nudgeSeen: Math.max(...fresh.map((n) => n.at)) });
     }));
   }
+  startDict() {
+    const lang = this.lang(), L = (a, e) => (lang === 'ar' ? a : e);
+    this.setState({ sheet: 'dict', listening: true });
+    listen(lang).then((txt) => this.setState({ listening: false, dictText: ((this.state.dictText || '') + (txt ? (this.state.dictText ? '، ' : '') + txt : '')).trim() }))
+      .catch((err) => { this.setState({ listening: false }); if (err && /permission/.test(err.message)) this.flash(L('اسمح للتطبيق باستخدام الميكروفون', 'Allow microphone access')); else if (err && /no-speech/.test(err.message)) this.flash(L('لم أسمع شيئاً — حاول مرة أخرى أو اكتب', 'Didn’t catch that — try again or type')); });
+  }
+  ask(text, yes, fn) { this._cfmFn = fn; this.setState({ cfm: { text, yes } }); }
+  checkUpd(manual) {
+    const ar = this.lang() === 'ar';
+    if (!BUILD) { if (manual) this.flash(ar ? 'هذه نسخة تجريبية — التحقق يعمل في التطبيق المثبت' : 'Preview build — checking works in the installed app'); return; }
+    this._updAt = Date.now();
+    latestRelease().then(({ n, notes }) => {
+      if (n > BUILD) {
+        this.setState({ upd: { n, notes } });
+        let told = ''; try { told = localStorage.getItem('baitna.updNotified') || ''; } catch (e) {}
+        if (told !== String(n)) { try { localStorage.setItem('baitna.updNotified', String(n)); } catch (e) {} localAlert(ar ? '🎉 تحديث جديد لـ«بيتنا»' : '🎉 Baitna update available', (notes.split('\n').find((l) => l.trim()) || (ar ? 'افتح التطبيق واضغط «تحديث»' : 'Open the app and tap Update')).replace(/^[-*•]\s*/, '')); }
+      } else if (manual) this.flash(ar ? 'عندك أحدث نسخة ✓' : 'You have the latest version ✓');
+    }).catch(() => { if (manual) this.flash(ar ? 'تعذّر التحقق — تأكد من الإنترنت' : 'Couldn’t check — no connection'); });
+  }
+  openTray() { clearTimeout(this._trayT); const sec = (this.myPrefs().trayT || 3) * 1000; this.setState({ trayOpen: true }); this._trayT = setTimeout(() => this.closeTray(), sec); }
+  closeTray() { clearTimeout(this._trayT); if (this.state.trayOpen) this.setState({ trayOpen: false }); }
+  focusLater(sel) { setTimeout(() => { const el = document.querySelector(sel); if (el) { el.scrollIntoView({ block: 'center', behavior: 'smooth' }); el.focus(); } }, 260); }
   // ---- card encryption (family PIN) ----
   encOn() { const f = this.famObj || this.state.family; return !!(S.enabled && f && f.cardCheck && f.cardSalt); }
   async syncEnc(fam) {
@@ -245,8 +271,16 @@ export default class Component extends DCLogic {
     const fam = this.state.family; if (!fam) return;
     await S.updateFamily(fam.id, { cardSalt: null, cardCheck: null });
   }
+  isViewOnly() { const f = this.famObj || this.state.family, a = this.authUser; return !!(S.enabled && f && a && (f.perms || {})[a.uid] === 'view'); }
   pushSync() {
     if (!this.fid || !this.authUser) return;
+    if (this.isViewOnly()) { // view-only member: undo local edits instead of uploading them
+      const back = {}; let changed = false;
+      S.KINDS.forEach((kind) => { if (kind === 'prefs' || kind === 'cards' || !this.ready[kind] || !this.serverItems || !this.serverItems[kind]) return;
+        const cur = sjson(this.state[kind] || []), srv = sjson(this.serverItems[kind]); if (cur !== srv) { back[kind] = this.serverItems[kind]; changed = true; } });
+      if (changed) { this.setState(back); const ar = this.lang() === 'ar'; if (!(this._roT > Date.now())) { this._roT = Date.now() + 4000; this.flash(ar ? 'حسابك للمشاهدة فقط — اطلب من الأب أو الأم صلاحية التعديل' : 'View only — ask a parent for edit access', 3500); } }
+      return;
+    }
     const uid = this.authUser.uid;
     S.KINDS.forEach((kind) => {
       if (!this.ready[kind]) return;
@@ -344,6 +378,21 @@ export default class Component extends DCLogic {
     syncReminders(list);
   }
   componentDidMount() {
+    setTimeout(() => this.checkUpd(false), 4000);
+    document.addEventListener('visibilitychange', () => { if (!document.hidden && Date.now() - (this._updAt || 0) > 6 * 3600 * 1000) this.checkUpd(false); });
+    // the top bar shrinks to one line while the page is scrolled (bars never scroll away)
+    document.addEventListener('scroll', (e) => { const b = e.target; if (!b || !b.classList || !b.classList.contains('body')) return; const t = document.querySelector('.top'); if (t) t.classList.toggle('top-mini', b.scrollTop > 24); }, true);
+    // Android back: close the top-most thing that is open
+    onBack(() => {
+      const s = this.state;
+      if (s.trayOpen) { this.closeTray(); return true; }
+      if (s.fullCard) { this.setState({ fullCard: null }); return true; }
+      if (s.sheet) { this.setState({ sheet: null, pick: null, priceFor: null, editId: null, medInfo: null }); return true; }
+      if (s.openCard) { this.setState({ openCard: null }); return true; }
+      if (s.priOpen) { this.setState({ priOpen: null }); return true; }
+      if (s.tab !== 'today') { this.setState({ tab: 'today' }); return true; }
+      return false;
+    });
     installDrag((l, ids, moved) => { const f = this._dragH && this._dragH[l]; if (f) f(ids, moved); });
     this.iv = setInterval(() => this.tick(), 500);
     setupNative().then(() => this.syncNotes());
@@ -468,9 +517,9 @@ export default class Component extends DCLogic {
 
     const T = {
       hello: this.myName() ? L('مرحباً يا ', 'Hi ') + this.myName() : L('مرحباً', 'Hello'), brand: L('بيتنا', 'Baitna'), sync: fam ? (s.online ? L('عائلة ', 'Family: ') + fam.name + L(' · متزامن', ' · synced') : L('غير متصل — ستتم المزامنة لاحقاً', 'Offline — will sync later')) : L('محفوظ على هاتفك', 'Saved on your phone'),
-      langBtn: L('EN', 'ع'), familyT: L('الأسرة', 'Family'), settingsT: L('الإعدادات', 'Settings'), addPersonChip: L('+ فرد', '+ Person'), addPersonT: L('إضافة فرد', 'Add a person'), langLbl: L('اللغة', 'Language'), catsBtn: L('الأقسام', 'Categories'), encT: L('تشفير البطاقات', 'Encrypt cards'), encBanner: L('شفّر أرقام البطاقات وصورها برقم سري للأسرة', 'Encrypt card numbers & photos with a family PIN'), encOnTxt: L('أرقام البطاقات وصورها مشفّرة — لا يقرؤها أحد خارج أسرتك، ولا حتى خادم Firebase', 'Card numbers & photos are encrypted — nobody outside your family can read them, not even the server'), encIntro: L('اختر رقماً سرياً (٦ أرقام أو أكثر). ستُشفَّر أرقام البطاقات والـ IBAN والحسابات والصور على هاتفك قبل رفعها، فلا يستطيع أحد قراءتها بدون هذا الرقم.', 'Choose a PIN (6+ digits). Numbers, IBANs, accounts and photos are encrypted on your phone before upload.'), encWarn: L('⚠️ احفظ الرقم جيداً: لو نُسي لا يمكن استرجاع البطاقات. أخبر به أفراد الأسرة ليدخلوه مرة واحدة على هواتفهم.', '⚠️ Keep it safe: a forgotten PIN can’t be recovered. Share it with family members — they enter it once.'), pinPh: L('الرقم السري', 'PIN'), pin2Ph: L('أعد كتابة الرقم السري', 'Repeat PIN'), encGo: L('تفعيل التشفير', 'Turn on encryption'), needPinT: L('بطاقات الأسرة مشفّرة', 'Family cards are encrypted'), needPinS: L('أدخل الرقم السري للأسرة مرة واحدة على هذا الهاتف', 'Enter the family PIN once on this phone'), unlockGo: L('فتح', 'Unlock'), forgotPinT: L('نسيت الرقم السري؟', 'Forgot the PIN?'), priLblT: L('الأولوية', 'Priority'), inTodayLbl: L('في «اليوم»', 'On Today'), catsNote: L('قسّم مهام البيت كما تحب. اضغط مطولاً على أي قسم واسحبه لترتيبه. مفتاح «في اليوم» يحدد ما يظهر لك أنت في شاشة اليوم (لا يؤثر على باقي الأسرة).', 'Organise tasks your way. “On Today” controls what YOU see on the Today screen.'), newCatPh: L('اسم القسم (مثلاً: الحديقة)', 'Category (e.g. Garden)'), emojiPh: L('🙂', '🙂'), choresT: L('مهام البيت', 'Household tasks'), chorePh: L('أضف مهمة للبيت… (مثلاً: تصليح الحنفية)', 'Add a household task…'), takeIt: L('عليّ', 'I’ll do it'), choresDoneT: L('تمّت مؤخراً', 'Recently done'), boardT: L('أبطال الشهر', 'This month’s heroes'), allChores: L('كل المهام', 'All tasks'), repLbl: L('تتكرر', 'Repeats'), dueOpt: L('قبل تاريخ (اختياري)', 'Due by (optional)'), choreHint: L('اضغط «عليّ» لتأخذ المهمة، و✓ عند الانتهاء. اضغط على المهمة لتعيينها لشخص أو جعلها تتكرر.', 'Tap “I’ll do it” to take a task and ✓ when done. Tap a task to assign or repeat it.'), todosT: L('مهامي اليوم', 'My day'), todoPh: L('أضف مهمة سريعة…', 'Add a quick task…'), todoHint: L('اضغط على المهمة لتحديد وقت تنبيه أو إرسالها لفرد من الأسرة', 'Tap a task to set a reminder time or send it to someone'), allDoneT: L('أنجزت كل مهامك 👏', 'All done 👏'), clearDoneT: L('مسح المنجز', 'Clear done'), whenLbl2: L('متى', 'When'), forLbl: L('لمن', 'For'), tmOpt: L('تنبيه في الساعة (اختياري)', 'Remind at (optional)'), zoomLbl: L('حجم العرض', 'Display size'), zoomOutA: L('تصغير', 'Smaller'), zoomInA: L('تكبير', 'Larger'), zoomHint: L('صغّر لترى محتوى أكثر في الشاشة، أو كبّر لقراءة أسهل', 'Smaller fits more on screen; larger is easier to read'), remT: L('تنبيه إضافي', 'Extra reminder'), dossierT: L('الملف الطبي', 'Medical file'), dossierS: L('صور التحاليل والأشعة والتقارير والروشتات', 'Results, scans, reports, prescriptions'), dosAddBtn: L('إضافة نتيجة أو صورة', 'Add a result or photo'),
+      langBtn: L('EN', 'ع'), familyT: L('الأسرة', 'Family'), settingsT: L('الإعدادات', 'Settings'), addPersonChip: L('+ فرد', '+ Person'), addPersonT: L('إضافة فرد', 'Add a person'), langLbl: L('اللغة', 'Language'), catsBtn: L('الأقسام', 'Categories'), orderTodayT: L('ترتيب وتخصيص شاشة اليوم', 'Arrange the Today screen'), updNow: L('تحديث', 'Update'), updLaterT: L('لاحقاً', 'Later'), updHint: L('بعد التحميل افتح الملف واختر «تحديث» — بياناتك تبقى كما هي.', 'After download, open the file and tap Update — your data stays.'), checkUpdT: L('تحقق من التحديثات', 'Check for updates'), noMineChores: L('لا توجد مهام مسندة لك الآن 👌', 'Nothing assigned to you 👌'), viewOnlyT: L('👁 حسابك للمشاهدة فقط — يمكن للأب أو الأم منحك صلاحية التعديل من «الأسرة»', '👁 View-only account — a parent can grant edit access in Family'), share: L('مشاركة', 'Share'), cfStyleLbl: L('شكل البطاقة', 'Card look'), cfDesign: L('✨ تصميم بريميوم', '✨ Premium design'), cfMyPhoto: L('📷 صورتي للكارت', '📷 My photo'), cfCountryLbl: L('الدولة', 'Country'), cfTplLbl: L('التصميم', 'Design'), cfNameLbl: L('الاسم كما في البطاقة', 'Name on card'), cfAddrLbl: L('العنوان / محل الميلاد', 'Address / place of birth'), cfDobLbl: L('تاريخ الميلاد', 'Date of birth'), cfIssLbl: L('تاريخ الإصدار', 'Issue date'), cfPicBtn: L('🧑 صورة شخصية للكارت', '🧑 Portrait for the card'), noteOptPh: L('وصف أو تفاصيل (اختياري)', 'Details (optional)'), chCostQ: L('هل كلّفت شيئاً؟ اكتب المبلغ ليُسجَّل في مصروفات «صيانة البيت»، أو اختر «بدون تكلفة».', 'Did it cost anything? Enter the amount to record it, or choose “No cost”.'), noCost: L('بدون تكلفة', 'No cost'), qpEditT: L('تخصيص الاختيار السريع', 'Customise quick pick'), qpNote: L('اختر الأصناف التي تظهر في «اختيار سريع» ورتّبها بالضغط المطوّل والسحب. بدون اختيار: يُرتَّب تلقائياً حسب الأكثر شراءً.', 'Pick and order your quick items (long-press to drag). Empty = automatic by most bought.'), qpAddT: L('أضف أصنافاً', 'Add items'), qpResetT: L('رجوع للتلقائي', 'Reset to automatic'), qpSearch: L('ابحث عن صنف…', 'Search…'), trayLbl: L('أزرار اللسان الجانبي', 'Side-tab buttons'), trayTimeLbl: L('يختفي بعد', 'Hides after'), encT: L('تشفير البطاقات', 'Encrypt cards'), encBanner: L('شفّر أرقام البطاقات وصورها برقم سري للأسرة', 'Encrypt card numbers & photos with a family PIN'), encOnTxt: L('أرقام البطاقات وصورها مشفّرة — لا يقرؤها أحد خارج أسرتك، ولا حتى خادم Firebase', 'Card numbers & photos are encrypted — nobody outside your family can read them, not even the server'), encIntro: L('اختر رقماً سرياً (٦ أرقام أو أكثر). ستُشفَّر أرقام البطاقات والـ IBAN والحسابات والصور على هاتفك قبل رفعها، فلا يستطيع أحد قراءتها بدون هذا الرقم.', 'Choose a PIN (6+ digits). Numbers, IBANs, accounts and photos are encrypted on your phone before upload.'), encWarn: L('⚠️ احفظ الرقم جيداً: لو نُسي لا يمكن استرجاع البطاقات. أخبر به أفراد الأسرة ليدخلوه مرة واحدة على هواتفهم.', '⚠️ Keep it safe: a forgotten PIN can’t be recovered. Share it with family members — they enter it once.'), pinPh: L('الرقم السري', 'PIN'), pin2Ph: L('أعد كتابة الرقم السري', 'Repeat PIN'), encGo: L('تفعيل التشفير', 'Turn on encryption'), needPinT: L('بطاقات الأسرة مشفّرة', 'Family cards are encrypted'), needPinS: L('أدخل الرقم السري للأسرة مرة واحدة على هذا الهاتف', 'Enter the family PIN once on this phone'), unlockGo: L('فتح', 'Unlock'), forgotPinT: L('نسيت الرقم السري؟', 'Forgot the PIN?'), priLblT: L('الأولوية', 'Priority'), inTodayLbl: L('في «اليوم»', 'On Today'), catsNote: L('قسّم مهام البيت كما تحب. اضغط مطولاً على أي قسم واسحبه لترتيبه. مفتاح «في اليوم» يحدد ما يظهر لك أنت في شاشة اليوم (لا يؤثر على باقي الأسرة).', 'Organise tasks your way. “On Today” controls what YOU see on the Today screen.'), newCatPh: L('اسم القسم (مثلاً: الحديقة)', 'Category (e.g. Garden)'), emojiPh: L('🙂', '🙂'), choresT: L('مهام البيت', 'Household tasks'), chorePh: L('أضف مهمة للبيت… (مثلاً: تصليح الحنفية)', 'Add a household task…'), takeIt: L('عليّ', 'I’ll do it'), choresDoneT: L('تمّت مؤخراً', 'Recently done'), boardT: L('أبطال الشهر', 'This month’s heroes'), allChores: L('كل المهام', 'All tasks'), repLbl: L('تتكرر', 'Repeats'), dueOpt: L('قبل تاريخ (اختياري)', 'Due by (optional)'), choreHint: L('اضغط «تخصيص» أو اسم الشخص لتحديد من عليه المهمة، و✓ عند الانتهاء. اضغط على المهمة لتعديلها أو جعلها تتكرر.', 'Tap “Assign” or a name to set who does it, ✓ when done. Tap a task to edit or repeat it.'), todosT: L('مهامي اليوم', 'My day'), todoPh: L('أضف مهمة سريعة…', 'Add a quick task…'), todoHint: L('اضغط على المهمة لتحديد وقت تنبيه أو إرسالها لفرد من الأسرة', 'Tap a task to set a reminder time or send it to someone'), allDoneT: L('أنجزت كل مهامك 👏', 'All done 👏'), clearDoneT: L('مسح المنجز', 'Clear done'), whenLbl2: L('متى', 'When'), forLbl: L('لمن', 'For'), tmOpt: L('تنبيه في الساعة (اختياري)', 'Remind at (optional)'), zoomLbl: L('حجم العرض', 'Display size'), zoomOutA: L('تصغير', 'Smaller'), zoomInA: L('تكبير', 'Larger'), zoomHint: L('صغّر لترى محتوى أكثر في الشاشة، أو كبّر لقراءة أسهل', 'Smaller fits more on screen; larger is easier to read'), remT: L('تنبيه إضافي', 'Extra reminder'), dossierT: L('الملف الطبي', 'Medical file'), dossierS: L('صور التحاليل والأشعة والتقارير والروشتات', 'Results, scans, reports, prescriptions'), dosAddBtn: L('إضافة نتيجة أو صورة', 'Add a result or photo'),
       dosEmptyT: L('الملف فارغ', 'Nothing here yet'), dosEmptyS: L('صوّر أي تحليل أو أشعة أو تقرير، ويبقى محفوظاً لكل الأسرة', 'Snap any lab result, scan or report — kept safely for the family'),
-      dosTitleLbl: L('العنوان', 'Title'), dosTitlePh: L('مثلاً: صورة دم كاملة — معمل البرج', 'e.g. CBC — Al Borg lab'), dosPhotos: L('صوّر أو اختر الصفحات (يمكن أكثر من صفحة)', 'Snap or pick pages (several allowed)'),
+      dosTitleLbl: L('العنوان', 'Title'), dosTitlePh: L('مثلاً: صورة دم كاملة — معمل البرج', 'e.g. CBC — Al Borg lab'), dosPhotos: L('صور أو ملف PDF', 'Photos or PDF'),
       dosNoteLbl: L('ملاحظة (اختياري)', 'Note (optional)'), dosNotePh: L('مثلاً: الدكتور طلب إعادته بعد ٣ أشهر', 'e.g. repeat in 3 months'), sharePage: L('مشاركة الصفحة', 'Share page'), addPage: L('صفحة', 'Page'), delPage: L('حذف الصفحة', 'Delete page'), delAllPages: L('حذف الملف كله', 'Delete all'), fromContacts: L('اختر من جهات الاتصال', 'Pick from contacts'), searchPh: L('ابحث بالاسم أو الرقم أو المجموعة', 'Search name, number or group'), groupsBtn: L('المجموعات', 'Groups'), noMatchT: L('لا توجد نتائج', 'No results'), groupLbl: L('المجموعة', 'Group'), newGroup: L('مجموعة جديدة', 'New group'), groupPh: L('اسم المجموعة (مثلاً: مدرسة الأولاد)', 'Group name (e.g. Kids’ school)'),
       groupsNote: L('قسّم الأرقام كما تحب: غيّر الأسماء، رتّبها بالأسهم، أو أضف مجموعات جديدة. التعديل يظهر لكل الأسرة.', 'Organise contacts your way: rename, reorder or add groups. Changes are shared with the family.'),
       carBasic: L('البيانات الأساسية', 'Basics'), makeLbl: L('الماركة', 'Make'), makePh: L('هيونداي', 'Hyundai'), modelLbl: L('الموديل', 'Model'), modelPh: L('إلنترا', 'Elantra'), yearLbl: L('سنة الصنع', 'Year'), colorLbl: L('اللون', 'Colour'),
@@ -912,7 +961,7 @@ export default class Component extends DCLogic {
       const raw = (k.num || '').replace(/\s/g, '');
       const ib = ibanClean(k.iban);
       const copyNum = () => { if (!raw && ib) { this.copyText(ib); this.flash(L('تم نسخ IBAN ✓', 'IBAN copied ✓')); return; } if (!raw) { this.flash(L('لا يوجد رقم لهذه البطاقة', 'This card has no number')); return; } this.copyText(raw); this.flash(L('تم نسخ الرقم ✓', 'Number copied ✓')); };
-      const pr = this.press(() => { if (this.state.openCard === k.id) this.setState({ fullCard: { id: k.id, face: 'front', rot: 0 } }); else this.setState({ openCard: k.id, face: 'front', revealCard: null }); }, copyNum);
+      const pr = this.press(() => this.setState({ fullCard: { id: k.id, side: 'front', photo: k.face === 'photo' && !!k.front }, revealCard: null, openCard: null }), copyNum);
       const expN = k.exp ? daysTo(expDay(k.exp)) : null;
       const pretty = (!raw && ib) ? (reveal ? ibanPretty(ib) : ib.slice(0, 4) + ' •••• ' + ib.slice(-4)) : (bank && !reveal) ? (raw.length > 4 ? '•••• •••• ' + raw.slice(-4) : raw || '') : (bank ? raw.replace(/(.{4})(?=.)/g, '$1 ') : raw);
       return {
@@ -929,6 +978,9 @@ export default class Component extends DCLogic {
         hasHotline: !!k.hotline, hotline: k.hotline || '', tel: 'tel:' + (k.hotline || '').replace(/[^0-9+]/g, ''),
         alert: expN != null && expN <= 30, expBadge: expN == null ? '' : expN < 0 ? L('منتهية', 'Expired') : expN <= 30 ? L('تنتهي قريباً', 'Expiring') : '',
         icon: (KINDS.find((x) => x[0] === kindOf(k)) || KINDS[0])[2],
+        ...(() => { const o = { whoName: (PEOPLE.find((p) => p.id === k.who) || {}).name || WHO[k.who] || '', bankNum: raw.length > 4 ? '•••• •••• •••• ' + raw.slice(-4) : raw, expLeft: expN != null && expN >= 0 && expN < 4000 ? (expN > 365 ? L('باقي ' + num(Math.round(expN / 365)) + ' سنة', Math.round(expN / 365) + 'y left') : L('باقي ' + num(expN) + ' يوم', expN + 'd left')) : '' };
+          const photoFace = k.face === 'photo' && k.front;
+          return { faceHtml: k._locked ? '' : photoFace ? '<div class="cf"><img src="' + String(k.front).replace(/"/g, '') + '" style="width:100%;height:100%;object-fit:cover" alt=""></div>' : cardFaceHTML(k, 'front', o), useTpl: !k._locked, faceOpts: o }; })(),
         tileCls: 'ctile ct-' + kindOf(k) + (isOpen ? ' ctile-on' : ''), shortNum: raw ? '•••• ' + raw.slice(-4) : (ib ? ib.slice(0, 4) + ' •••• ' + ib.slice(-4) : ''),
         wcCls: WC[kindOf(k)] + (isOpen ? ' wc-open' : '') + (k.color ? ' wc-c-' + k.color : ''),
         bCls: k.shared ? 'b-none' : 'b-lock', bTxt: k.shared ? '' : L('مخفي', 'Hidden'), hidden: !k.shared, whoPill: WHO[k.who] || '', pCls: 'pp ' + pCls(k.who), isOpen,
@@ -940,7 +992,7 @@ export default class Component extends DCLogic {
         copy: copyNum,
         copyAll: () => { this.copyText(cardDetails(k)); this.flash(L('تم نسخ بيانات البطاقة ✓', 'Card details copied ✓')); },
         edit: () => { if (k._locked) { this.flash(L('هذه البطاقة مشفّرة برقم سري آخر', 'This card is locked with another PIN')); return; } const { _locked, ...kk } = k; this.setState({ sheet: 'card', cardForm: { kind: 'id', ...kk } }); },
-        del: () => { if (!window.confirm(L('حذف هذه البطاقة؟', 'Delete this card?'))) return; this.setState({ cards: this.state.cards.filter((x) => x.id !== k.id), openCard: null }); }
+        del: () => { this.ask(L('حذف «' + (k.type || '') + '» نهائياً؟ لا يمكن التراجع عن الحذف، وسيُحذف من هواتف كل الأسرة.', 'Delete “' + (k.type || '') + '” for good? This can’t be undone.'), L('حذف البطاقة', 'Delete card'), () => { this.setState({ cards: this.state.cards.filter((x) => x.id !== k.id), openCard: null, fullCard: null }); this.flash(L('حُذفت البطاقة', 'Card deleted')); }); }
       };
     };
     const cards = s.cards.map(mkCard);
@@ -961,11 +1013,23 @@ export default class Component extends DCLogic {
     const fcImg = fc ? (s.fullCard.face === 'back' ? fc.back : fc.front) : '';
     const fullView = fc ? {
       ...mkCard(fc), fImg: fcImg || '', fHasImg: !!fcImg, fNoImg: !fcImg,
+      ...(() => { const F = s.fullCard, mk = mkCard(fc), o = { ...mk.faceOpts, bankNum: s.revealCard === fc.id ? (fc.num || '').replace(/\s/g, '').replace(/(.{4})(?=.)/g, '$1 ') : mk.faceOpts.bankNum, ibanTxt: mk.hasIban ? mk.ibanTxt : '', acctTxt: mk.acctTxt };
+        const photo = !!F.photo && !!(fc.front || fc.back);
+        const pimg = (src) => src ? '<div class="cf"><img src="' + String(src).replace(/"/g, '') + '" style="width:100%;height:100%;object-fit:cover" alt=""></div>' : '<div class="cf cf-plain"><div class="cf-h"><b>' + L('لا توجد صورة لهذا الوجه', 'No photo for this side') + '</b></div></div>';
+        const set = (p) => this.setState({ fullCard: { ...this.state.fullCard, ...p } });
+        return { vFront: photo ? pimg(fc.front) : cardFaceHTML(fc, 'front', o), vBack: photo ? pimg(fc.back) : cardFaceHTML(fc, 'back', o),
+          flipCls: 'fv-flip' + (F.side === 'back' ? ' fv-back' : ''), flip: () => set({ side: this.state.fullCard.side === 'back' ? 'front' : 'back' }),
+          hasPhotos: !!(fc.front || fc.back), photoOn: photo, togglePhoto: () => set({ photo: !this.state.fullCard.photo }), photoCls: photo ? 'fvb fvb-on' : 'fvb',
+          revealCls: s.revealCard === fc.id ? 'fvb fvb-on' : 'fvb', toggleReveal: () => this.setState({ revealCard: this.state.revealCard === fc.id ? null : fc.id }),
+          shareCard: () => { const img = F.side === 'back' ? fc.back : fc.front; if (photo && img) shareImage((fc.type || 'card') + '.jpg', img, fc.type); else shareText(fc.type, cardDetails(fc)); },
+          delFull: () => { this.ask(L('حذف «' + (fc.type || '') + '» نهائياً؟ لا يمكن التراجع عن الحذف، وسيُحذف من هواتف كل الأسرة.', 'Delete “' + (fc.type || '') + '” for good? This can’t be undone.'), L('حذف البطاقة', 'Delete card'), () => { this.setState({ cards: this.state.cards.filter((x) => x.id !== fc.id), fullCard: null }); this.flash(L('حُذفت البطاقة', 'Card deleted')); }); },
+          hasTel: !!fc.hotline, telHref: 'tel:' + String(fc.hotline || '').replace(/[^\d+]/g, '') }; })(),
       imgCls: 'fs-img' + (s.fullCard.rot ? ' fs-rot' : ''),
       frontCls: s.fullCard.face !== 'back' ? 'fs-b fs-on' : 'fs-b', backCls: s.fullCard.face === 'back' ? 'fs-b fs-on' : 'fs-b',
       toFront: () => this.setState({ fullCard: { ...this.state.fullCard, face: 'front' } }), toBack: () => this.setState({ fullCard: { ...this.state.fullCard, face: 'back' } }),
       rotate: () => this.setState({ fullCard: { ...this.state.fullCard, rot: this.state.fullCard.rot ? 0 : 90 } }),
-      closeFull: () => this.setState({ fullCard: null })
+      closeFull: () => this.setState({ fullCard: null }),
+      edit: () => { const k = fc; if (k._locked) return; const { _locked, ...kk } = k; this.setState({ fullCard: null, sheet: 'card', cardForm: { kind: 'id', ...kk } }); }
     } : null;
     const cardAlerts = s.cards.filter((k) => k.exp && daysTo(expDay(k.exp)) <= 30).map((k) => ({
       text: (daysTo(expDay(k.exp)) < 0 ? L('انتهت صلاحية ', 'Expired: ') : L('قريباً تنتهي: ', 'Expiring soon: ')) + k.type + (k.issuer ? ' ' + k.issuer : '') + ' (' + (WHO[k.who] || '') + ') — ' + expTxt(k.exp)
@@ -973,6 +1037,17 @@ export default class Component extends DCLogic {
     const cf = s.cardForm || { kind: 'id', type: '', who: myId, num: '', exp: '', front: '', back: '', shared: true };
     const cfKind = cf.kind || 'id';
     const setCf = (o) => this.setState({ cardForm: { ...(this.state.cardForm || cf), ...o } });
+    const cfTpl = tplOf(cf);
+    const cfNid = (cf.ctry || 'eg') === 'eg' ? egNid(cf.num) : null;
+    const cfExtra = {
+      cfFaces: [['tpl', L('✨ تصميم بريميوم', '✨ Premium design')], ['photo', L('📷 صورة الكارت نفسها', '📷 The card photo')]].map(([v, n]) => ({ n, cls: (cf.face || 'tpl') === v ? 'chip-on' : 'chip', sel: () => setCf({ face: v }) })),
+      cfCountries: COUNTRIES.map(([v, n]) => ({ name: n, cls: (cf.ctry || 'eg') === v ? 'chip-on' : 'chip', sel: () => setCf({ ctry: v }) })),
+      cfTpls: TPLS.map(([v, n]) => ({ name: n, cls: (cf.tpl || 'auto') === v ? 'chip-on' : 'chip', sel: () => setCf({ tpl: v }) })),
+      cfPersonal: cfKind !== 'bank' && ['nid', 'dl', 'passport', 'birth', 'health'].includes(cfTpl), cfIdLike: ['nid', 'dl', 'passport'].includes(cfTpl),
+      cfNidHint: cfNid ? L('من الرقم القومي: ', 'From the national ID: ') + cfNid.dob.split('-').reverse().join('/') + (cfNid.male ? L(' · ذكر', ' · male') : L(' · أنثى', ' · female')) : '', hasNidHint: !!cfNid,
+      cfFname: (e) => setCf({ fname: e.target.value }), cfAddr: (e) => setCf({ addr: e.target.value }), cfDob: (e) => setCf({ dob: e.target.value }), cfIss: (e) => setCf({ iss: e.target.value }),
+      cfPic: (e) => { const f = e.target.files && e.target.files[0]; readImage(f, 500).then((d) => { if (d) setCf({ pic: d }); }); }, cfHasPic: !!cf.pic,
+      cfPreview: cardFaceHTML({ ...cf, type: cf.type || '' }, 'front', { whoName: (PEOPLE.find((p) => p.id === cf.who) || {}).name || WHO[cf.who] || '', bankNum: cf.num ? '•••• ' + String(cf.num).slice(-4) : '' }) };
     const pickImg = (side) => (e) => { const f = e.target.files && e.target.files[0]; readImage(f).then((d) => { if (d) setCf({ [side]: d }); }); };
 
     // ---- المشتريات + المصروف ----
@@ -1071,8 +1146,17 @@ export default class Component extends DCLogic {
       : L('تجاوزت الميزانية بمقدار ' + money(spent - budget), 'Over budget by ' + money(spent - budget));
     const toggleItem = (it) => () => {
       if (it.done) { this.setState({ shop: this.state.shop.map((x) => x.id === it.id ? { ...x, done: false } : x) }); this.logDone('s:' + it.id, {}, false); return; }
-      this.setState({ sheet: 'price', priceFor: it.id, priceDraft: it.price ? String(it.price) : '' });
+      const ex = expectFor(it);
+      this.setState({ sheet: 'price', priceFor: it.id, priceDraft: it.price ? String(it.price) : (ex ? String(ex) : '') });
     };
+    // remembered unit price: last paid price ÷ quantity for the same product → expected price for the new quantity
+    const unitPriceOf = (it) => {
+      const b = itemBase(it), key = normName(b.base); if (!key) return null;
+      const hit = (this.state.log || []).filter((l) => l.kind === 'shop' && l.price && normName(l.base || l.text || '') === key).sort((a, c) => (c.at || 0) - (a.at || 0))[0];
+      if (!hit) return null;
+      const q = Number(hit.qty) || 1; return Number(hit.price) / q;
+    };
+    const expectFor = (it) => { const u = unitPriceOf(it); if (!u) return null; const q = Number(itemBase(it).qty) || 1; const v = u * q; return v >= 20 ? Math.round(v) : Math.round(v * 100) / 100; };
     const shopCats = SC.filter(([id]) => s.shop.some((x) => x.cat === id));
     const shopFilters = [['all', L('الكل', 'All')]].concat(shopCats.map(([id, n]) => [id, n])).map(([k, n]) => ({
       name: k === 'all' ? n : n + ' (' + num(s.shop.filter((x) => x.cat === k && !x.done).length) + ')',
@@ -1119,8 +1203,10 @@ export default class Component extends DCLogic {
     };
     const itemBase = (it) => { const c = it.ref && catById[it.ref]; return c ? { base: tx(c.name), qty: it.qty || null, unit: c.unit || null } : { base: tx(it.name), qty: it.qty || null, unit: it.unit || null }; };
     const itemIcon = (it) => { const c = it.ref && catById[it.ref]; return c ? c.icon : (it.icon || null); };
-    const qpick = CAT.filter((c) => s.shopFilter === 'all' || c.cat === s.shopFilter)
-      .sort((a, b) => (s.freq[b.id] || 0) - (s.freq[a.id] || 0))
+    const qpPinned = (this.myPrefs().qp || []).filter((id) => catById[id]);
+    this._dragH = this._dragH || {}; this._dragH.qp = (ids) => this.setPref({ qp: ids });
+    const qpick = (qpPinned.length ? qpPinned.map((id) => catById[id]) : CAT.filter((c) => s.shopFilter === 'all' || c.cat === s.shopFilter)
+      .sort((a, b) => (s.freq[b.id] || 0) - (s.freq[a.id] || 0)))
       .map((c) => ({
         name: tx(c.name), icons: this.icons(c.icon, 1, 28), cls: s.qSel === c.id ? 'qt-on' : 'qt',
         sel: () => this.setState(this.state.qSel === c.id ? { qSel: null } : { qSel: c.id, qQty: this.state.lastQty[c.id] || c.def })
@@ -1147,13 +1233,14 @@ export default class Component extends DCLogic {
           boxCls: it.done ? 'it-done' : 'it', nameCls: it.done ? 'it-name-done' : 'it-name',
           edit: () => this.setState({ sheet: 'item', editId: it.id, edit: { name: itemName(it), orig: itemName(it), desc: tx(it.desc), cat: it.cat, price: it.price ? String(it.price) : '' } }),
           ckCls: it.done ? 'ck-on' : 'ck', tCls: it.done ? 't1 strike' : 't1',
-          priceTxt: it.price ? money(it.price) : '',
+          ...(() => { const ex = !it.price && !it.done ? expectFor(it) : null; return { priceTxt: it.price ? money(it.price) : ex ? '≈ ' + money(ex) : '', expCls: ex ? 'amt-x' : '' }; })(),
           needPrice: it.done && !it.price,
           setPrice: (e) => { if (e && e.stopPropagation) e.stopPropagation(); this.setState({ sheet: 'price', priceFor: it.id, priceDraft: '' }); },
-          priceCls: it.done ? 'amt' : 'amt-s', hasPrice: !!it.price,
+          priceCls: it.done ? 'amt' : (!it.price && !it.done && expectFor(it)) ? 'amt-x' : 'amt-s', hasPrice: !!it.price || (!it.done && !!expectFor(it)),
           byInit: INIT[it.by] || '?', byCls: byCls(it.by),
           byAria: L('أضافه: ', 'Added by: ') + (WHO[it.by] || it.by),
-          toggle: toggleItem(it)
+          toggle: toggleItem(it),
+          rowTap: (e) => { if (e && e.target && e.target.closest && e.target.closest('[data-nr]')) return; this.setState({ sheet: 'item', editId: it.id, edit: { name: itemName(it), orig: itemName(it), desc: tx(it.desc), cat: it.cat, price: it.price ? String(it.price) : '' } }); }
         }))
       };
     });
@@ -1207,7 +1294,7 @@ export default class Component extends DCLogic {
     if (s.sheet === 'rec' && s.rf.editId) sheetTitles.rec = L('تعديل السجل', 'Edit record');
     const HX = { isHid, AI, localAlert, pickPhone, shareImage, s, L, num, money, isAr, WHO, PIDS, PEOPLE, myId, pCls, longDateS, readImage, tx, expTxt, daysTo, expDay, shareText, SC, EC, scName, ecName, budget };
     const HV = homeVals(this, HX), HL = healthVals(this, HX), RP = reportVals(this, HX), SA = shopAnalysisVals(this, HX), DZ = dossierVals(this, HX), TDO = todoVals(this, HX), CH = choreVals(this, HX);
-    Object.assign(sheetTitles, HV.homeSheetTitles, DZ.dosTitles, { todo: TDO.todoTitle, chore: CH.choreTitle, chcats: CH.chcatsTitle, cardEnc: L('تشفير البطاقات', 'Encrypt cards') }, { hp: L('الملف الصحي', 'Health profile'), measures: L('القياسات', 'Measurements'), report: L('تقرير الشهر', 'Monthly report'), shopAn: L('تحليل المشتريات', 'Shopping analysis') });
+    Object.assign(sheetTitles, HV.homeSheetTitles, DZ.dosTitles, { chDone: L('تمّت المهمة', 'Task done'), qpEdit: L('الاختيار السريع', 'Quick pick'), todo: TDO.todoTitle, chore: CH.choreTitle, chcats: CH.chcatsTitle, cardEnc: L('تشفير البطاقات', 'Encrypt cards') }, { hp: L('الملف الصحي', 'Health profile'), measures: L('القياسات', 'Measurements'), report: L('تقرير الشهر', 'Monthly report'), shopAn: L('تحليل المشتريات', 'Shopping analysis') });
     return {
       T, lang, appCls: 'app th-' + theme + (isAr ? ' dir-rtl' : ' dir-ltr'),
       appStyle: (() => { const z = this.myPrefs().zoom || 1; try { if (document.documentElement.style.zoom !== String(z)) document.documentElement.style.zoom = String(z); } catch (e) {} return ''; })(),
@@ -1333,11 +1420,19 @@ export default class Component extends DCLogic {
         const rows = [];
         const init = (n) => (n || '?').trim().charAt(0);
         if (fam) {
-          (fam.people || []).forEach((p) => rows.push({ name: p.id === myId ? p.name + L(' (أنت)', ' (you)') : p.name, init: init(p.name), avCls: 'av ' + pCls(p.id), sub: L('يستخدم التطبيق', 'Uses the app') + (p.email ? ' · ' + p.email : ''),
-            canRemove: fam.owner === myId && p.id !== myId, remove: () => { if (window.confirm(L('إزالة ' + p.name + ' من الأسرة؟', 'Remove ' + p.name + '?'))) S.removeEmail(fam.id, p.email); } }));
+          const roles = fam.roles || {}, perms = fam.perms || {}, meParent = fam.owner === myId || ['father', 'mother'].includes(roles[myId]);
+          const RL = [['father', L('أب', 'Father')], ['mother', L('أم', 'Mother')], ['son', L('ابن', 'Son')], ['daughter', L('ابنة', 'Daughter')], ['other', L('أخرى', 'Other')]];
+          const roleOf = (id) => (RL.find((r) => r[0] === roles[id]) || [null, ''])[1];
+          (fam.people || []).forEach((p) => { const isPar = p.id === fam.owner || ['father', 'mother'].includes(roles[p.id]), view = perms[p.id] === 'view';
+            rows.push({ name: p.id === myId ? p.name + L(' (أنت)', ' (you)') : p.name, init: init(p.name), avCls: 'av ' + pCls(p.id),
+            sub: [roleOf(p.id), L('يستخدم التطبيق', 'Uses the app'), view ? L('👁 مشاهدة فقط', '👁 View only') : ''].filter(Boolean).join(' · '),
+            canManage: meParent, roleChips: RL.map(([k, n]) => ({ name: n, cls: roles[p.id] === k ? 'chip-on' : 'chip', sel: () => S.updateFamily(fam.id, { roles: { ...roles, [p.id]: k } }).catch(() => this.flash(L('تعديل الأدوار للأب أو الأم فقط', 'Only parents can change roles'))) })),
+            canPerm: meParent && !isPar && p.id !== myId, permCls: view ? 'sw' : 'sw sw-on', permTxt: view ? L('مشاهدة فقط', 'View only') : L('يضيف ويعدّل', 'Can add & edit'),
+            togglePerm: () => S.updateFamily(fam.id, { perms: { ...perms, [p.id]: view ? 'full' : 'view' } }).then(() => this.flash(view ? L('أصبح يستطيع الإضافة والتعديل', 'Can now add & edit') : L('أصبح للمشاهدة فقط', 'Now view only'))).catch(() => this.flash(L('الصلاحيات للأب أو الأم فقط', 'Only parents can change access'))),
+            canRemove: fam.owner === myId && p.id !== myId, remove: () => { if (window.confirm(L('إزالة ' + p.name + ' من الأسرة؟', 'Remove ' + p.name + '?'))) S.removeEmail(fam.id, p.email); } }); });
           (fam.memberEmails || []).filter((em) => !(fam.people || []).some((p) => p.email === em)).forEach((em) => rows.push({ name: em, init: '✉', avCls: 'av pp-h', sub: L('دُعي — بانتظار التسجيل', 'Invited — not joined yet'),
-            canRemove: fam.owner === myId, remove: () => { if (window.confirm(L('إلغاء الدعوة؟', 'Cancel invite?'))) S.removeEmail(fam.id, em); } }));
-        } else rows.push({ name: (s.userName || L('أنا', 'Me')) + L(' (أنت)', ' (you)'), init: init(s.userName || 'أ'), avCls: 'av pp-0', sub: L('على هذا الهاتف', 'On this phone'), canRemove: false, remove: () => {} });
+            canRemove: fam.owner === myId, canManage: false, roleChips: [], canPerm: false, remove: () => { if (window.confirm(L('إلغاء الدعوة؟', 'Cancel invite?'))) S.removeEmail(fam.id, em); } }));
+        } else rows.push({ name: (s.userName || L('أنا', 'Me')) + L(' (أنت)', ' (you)'), init: init(s.userName || 'أ'), avCls: 'av pp-0', sub: L('على هذا الهاتف', 'On this phone'), canRemove: false, canManage: false, roleChips: [], canPerm: false, remove: () => {} });
         (fam ? (fam.dependents || []) : (s.dependents || [])).forEach((d) => rows.push({ name: d.name, init: init(d.name), avCls: 'av ' + pCls(d.id), sub: L('بلا حساب — تديرون مواعيده وأدويته', 'No account — you manage their items'), canRemove: true,
           remove: () => { if (!window.confirm(L('حذف ', 'Remove ') + d.name + '?')) return;
             if (fam) S.updateFamily(fam.id, { dependents: (fam.dependents || []).filter((x) => x.id !== d.id) }); else this.setState({ dependents: this.state.dependents.filter((x) => x.id !== d.id) }); } }));
@@ -1396,7 +1491,7 @@ export default class Component extends DCLogic {
       unlock: () => { biometricUnlock(L('افتح البطاقات', 'Unlock cards'), L('إلغاء', 'Cancel')).then((ok) => { if (ok) this.setState({ locked: false }); }); },
       cardAlerts, noCards: s.cards.length === 0,
       openCardForm: () => (this.encOn() && !this.cardKey) ? this.flash(L('أدخل الرقم السري للبطاقات أولاً', 'Enter the cards PIN first')) : this.setState({ sheet: 'card', cardForm: { id: null, kind: 'id', type: '', who: myId, num: '', exp: '', front: '', back: '', shared: true } }),
-      cf, isCardSheet: s.sheet === 'card',
+      cf, ...cfExtra, isCardSheet: s.sheet === 'card',
       cfKinds: KINDS.map(([id, name]) => ({ name, cls: cfKind === id ? 'chip-on' : 'chip', sel: () => setCf({ kind: id, type: '', shared: id !== 'bank', exp: '' }) })),
       cfIsBank: cfKind === 'bank', cfNotBank: cfKind !== 'bank',
       cfIssuer: (e) => setCf({ issuer: e.target.value }), cfHot: (e) => setCf({ hotline: e.target.value }),
@@ -1443,6 +1538,12 @@ export default class Component extends DCLogic {
       onDraftPrice: (e) => this.setState({ draftPrice: e.target.value }),
       draftDesc: s.draftDesc, onDraftDesc: (e) => this.setState({ draftDesc: e.target.value }),
       qpick, qsel, hasQSel: !!qc,
+      openQp: () => this.setState({ sheet: 'qpEdit', qpQ: '' }), isQpEdit: s.sheet === 'qpEdit', qpCustom: qpPinned.length > 0,
+      qpSel: qpPinned.map((id) => ({ id, name: tx(catById[id].name), icons: this.icons(catById[id].icon, 1, 22), rm: () => this.setPref({ qp: qpPinned.filter((x) => x !== id) }) })),
+      qpQ: s.qpQ || '', onQpQ: (e) => this.setState({ qpQ: e.target.value }),
+      qpAll: CAT.filter((c) => !qpPinned.includes(c.id) && (!s.qpQ || normName(tx(c.name)).includes(normName(s.qpQ)))).sort((a, b) => (s.freq[b.id] || 0) - (s.freq[a.id] || 0)).slice(0, 60)
+        .map((c) => ({ name: tx(c.name), icons: this.icons(c.icon, 1, 20), add: () => this.setPref({ qp: [...qpPinned, c.id] }) })),
+      qpReset: () => { this.setPref({ qp: [] }); this.flash(L('عاد الترتيب التلقائي حسب الأكثر شراءً', 'Back to automatic (most bought)')); },
       qMinus: () => { const c = catById[this.state.qSel]; if (c) this.setState({ qQty: Math.max(c.step, +(this.state.qQty - c.step).toFixed(2)) }); },
       qPlus: () => { const c = catById[this.state.qSel]; if (c) this.setState({ qQty: +(this.state.qQty + c.step).toFixed(2) }); },
       qAdd: () => {
@@ -1547,11 +1648,7 @@ export default class Component extends DCLogic {
           .then((r) => this.setState({ aiBusy: false, review: { mode: 'receipt', store: r.store || '', date: r.date || todayISO(), items: (r.items || []).map((x, i) => ({ k: i, on: true, name: x.name || '', qty: x.qty || null, unit: x.unit || null, price: x.price != null ? String(x.price) : '', cat: x.cat || guessCat(x.name || '') })) } }))
           .catch((err) => { console.warn(err); this.setState({ aiBusy: false, sheet: null }); this.flash(L('لم أستطع قراءة الإيصال — صوّره من قريب وفي إضاءة جيدة وبشكل مستقيم', 'Couldn’t read the receipt — shoot it close, straight and well lit'), 3500); });
       },
-      startDictation: () => {
-        this.setState({ sheet: 'dict', listening: true });
-        listen(lang).then((txt) => this.setState({ listening: false, dictText: ((this.state.dictText || '') + (txt ? (this.state.dictText ? '، ' : '') + txt : '')).trim() }))
-          .catch((err) => { this.setState({ listening: false }); if (err && /permission/.test(err.message)) this.flash(L('اسمح للتطبيق باستخدام الميكروفون', 'Allow microphone access')); else if (err && /no-speech/.test(err.message)) this.flash(L('الإملاء الصوتي غير متاح هنا — اكتب الطلبات', 'Voice input unavailable here — type the list')); });
-      },
+      startDictation: () => this.startDict(),
       isDict: s.sheet === 'dict', micTxt: s.listening ? L('جارٍ الاستماع…', 'Listening…') : L('تحدّث', 'Speak'), micCls: s.listening ? 'btn-g grow mic-on' : 'btn-g grow', dictText: s.dictText, onDict: (e) => this.setState({ dictText: e.target.value }),
       parseDict: () => {
         const txt = (this.state.dictText || '').trim(); if (!txt) return;
@@ -1563,7 +1660,9 @@ export default class Component extends DCLogic {
           if (ty === 'appt') return { k: i, on: true, type: 'appt', name: x.title || '', date: x.date || '', time: x.time || '', apCat: ['vax', 'bill'].includes(x.cat) ? x.cat : 'appt', who: PIDS.includes(x.who) || x.who === 'home' ? x.who : myId };
           if (ty === 'med') return { k: i, on: true, type: 'med', name: x.name || '', dose: x.dose || '', times: (x.times && x.times.length ? x.times : ['09:00']).filter((v) => /^\d\d:\d\d$/.test(v)), who: PIDS.includes(x.who) ? x.who : myId };
           if (ty === 'rec') return { k: i, on: true, type: 'rec', name: x.title || '', recKind: ['visit', 'lab', 'img'].includes(x.kind) ? x.kind : 'visit', date: x.date || todayISO(), result: x.result || '', who: PIDS.includes(x.who) ? x.who : myId };
-          if (ty === 'timer') return { k: i, on: true, type: 'timer', name: x.name || L('مؤقت', 'Timer'), minutes: Math.max(1, Math.round(+x.minutes || 5)) };
+          if (ty === 'timer') return { k: i, on: true, type: 'timer', name: x.name || L('مؤقت', 'Timer'), minutes: Math.max(1, Math.round(+x.minutes || 5)), guessed: !!x.guessed };
+          if (ty === 'ask') return { k: i, on: true, type: 'ask', name: x.text || '' };
+          if (ty === 'todo') return { k: i, on: true, type: 'todo', name: x.text || x.name || '' };
           if (ty === 'exp') return { k: i, on: true, type: 'exp', name: x.name || '', price: x.amount != null ? String(x.amount) : '', ecat: EC.some((e) => e[0] === x.ecat) ? x.ecat : guessECat(x.name || ''), date: x.date || todayISO(), who: PIDS.includes(x.who) ? x.who : myId };
           return null;
         }).filter(Boolean);
@@ -1579,7 +1678,9 @@ export default class Component extends DCLogic {
           const APC = { appt: L('موعد', 'Appointment'), vax: L('تطعيم', 'Vaccine'), bill: L('فاتورة/تجديد', 'Bill/renewal') };
           const RK = { visit: L('كشف', 'Visit'), lab: L('تحليل', 'Lab test'), img: L('أشعة', 'Imaging') };
           return {
-            typeTxt: ty === 'exp' ? (ecName[x.ecat] || L('مصروف', 'Expense')) : ty === 'shop' ? L('مشتريات', 'Shopping') : ty === 'appt' ? APC[x.apCat] : ty === 'med' ? L('دواء', 'Medicine') : ty === 'rec' ? RK[x.recKind] : L('مؤقت', 'Timer'),
+            isAskR: ty === 'ask', isTodoR: ty === 'todo', askOpts: ty === 'ask' ? [['timer', L('⏱ مؤقت', '⏱ Timer')], ['shop', L('🛒 مشتريات', '🛒 Shopping')], ['todo', L('✅ مهمة لي', '✅ My task')]].map(([v, n]) => ({ name: n, sel: () => upd(v === 'timer' ? { type: 'timer', minutes: 15 } : v === 'shop' ? { type: 'shop', cat: guessCat(x.name || ''), qty: null, unit: null } : { type: 'todo' }) })) : [],
+            minHint: ty === 'timer' && x.guessed ? L('مدة تقديرية — عدّلها', 'Estimated — adjust') : '',
+            typeTxt: ty === 'ask' ? L('ماذا أفعل؟', 'What should I do?') : ty === 'todo' ? L('مهمة', 'Task') : ty === 'exp' ? (ecName[x.ecat] || L('مصروف', 'Expense')) : ty === 'shop' ? L('مشتريات', 'Shopping') : ty === 'appt' ? APC[x.apCat] : ty === 'med' ? L('دواء', 'Medicine') : ty === 'rec' ? RK[x.recKind] : L('مؤقت', 'Timer'),
             typeCls: 'rv-ty rv-' + ty, isAppt: ty === 'appt', isMedR: ty === 'med', isRecR: ty === 'rec', isTimerR: ty === 'timer', isShopR: ty === 'shop', isExpR: ty === 'exp', showPrice: ty === 'exp' || !!(s.review && s.review.mode === 'receipt'),
             date: x.date || '', time: x.time || '', onDate: (e) => upd({ date: e.target.value }), onTime: (e) => upd({ time: e.target.value }),
             whoTxt: x.who ? (WHO[x.who] || '') : '', hasWho: !!x.who && ty !== 'shop' && ty !== 'timer',
@@ -1600,13 +1701,15 @@ export default class Component extends DCLogic {
         const r = this.state.review; if (!r) return;
         const receipt = r.mode === 'receipt';
         let shop = [...this.state.shop]; const logs = []; let added = 0, matched = 0;
-        const newCats = []; const appts = [], meds = [], recs = [], timers = [], exps = [];
+        const newCats = []; const appts = [], meds = [], recs = [], timers = [], exps = [], todos = [];
         r.items.filter((x) => x.on && (x.name || '').trim()).forEach((x, i) => {
           const nm = x.name.trim();
           if (x.type === 'appt') { appts.push({ id: 'x' + (Date.now() + i), title: nm, who: x.who || myId, d: x.date || null, tm: x.time || null, when: fmtWhen(x.date, false) || { ar: 'بلا تاريخ', en: 'No date' }, cat: x.apCat || 'appt', shared: true }); return; }
           if (x.type === 'med') { meds.push({ id: 'd' + (Date.now() + i), active: true, sd: todayISO(), name: nm, dose: (x.dose || '').trim() || L('جرعة', 'dose'), times: [...(x.times || ['09:00'])].sort(), who: x.who || myId, shared: false, note: '' }); return; }
           if (x.type === 'rec') { recs.push({ id: 'r' + (Date.now() + i), type: x.recKind || 'visit', title: nm, who: x.who || myId, d: x.date || todayISO(), result: x.result || '', shared: true, img: '' }); return; }
           if (x.type === 'timer') { timers.push(x); return; }
+          if (x.type === 'ask') return;
+          if (x.type === 'todo') { todos.push({ id: 'td' + (Date.now() + i), text: nm, d: todayISO(), who: myId, by: myId, done: null, at: Date.now(), shared: false }); return; }
           if (x.type === 'exp') { const a = parseFloat(x.price); if (!isNaN(a) && a > 0) exps.push({ id: 'e' + (Date.now() + i), kind: 'exp', text: nm, price: a, ecat: x.ecat || 'other', d: x.date || todayISO(), at: Date.now(), by: myId, who: x.who || myId, shared: true }); return; }
           const hit = findCat(x.name);
           const price = parseFloat(x.price);
@@ -1632,7 +1735,7 @@ export default class Component extends DCLogic {
         const others = (this.state.log || []).filter((l) => !logs.some((n) => n.id === l.id));
         const nShop = added + matched;
         this.setState({ shop, catalog: [...(this.state.catalog || []), ...newCats], sheet: null, review: null, dictText: '',
-          appts: [...appts, ...this.state.appts], meds: [...this.state.meds, ...meds], records: [...recs, ...this.state.records],
+          appts: [...appts, ...this.state.appts], meds: [...this.state.meds, ...meds], todos: [...(this.state.todos || []), ...todos], records: [...recs, ...this.state.records],
           log: [...others, ...logs.map((l) => ({ ...l, d: day, at: Date.now(), by: me, who: me, shared: true })), ...exps] });
         appts.forEach((a) => this.nudge(L('موعد جديد: ', 'New appointment: ') + a.title, (a.d ? longDateS(a.d) + (a.tm ? ' · ' + fmtTm(a.tm) : '') : L('بلا تاريخ', 'No date')) + (WHO[a.who] ? ' · ' + WHO[a.who] : ''), true));
         timers.forEach((x) => { const pr = this.state.presets.find((p) => normName(tx(p.name)).includes(normName(x.name)) || normName(x.name).includes(normName(tx(p.name))));
@@ -1718,13 +1821,39 @@ export default class Component extends DCLogic {
       },
       isPrice: s.sheet === 'price' && !!priceItem,
       priceItemLine: priceItem ? L('كم دفعت مقابل «' + itemName(priceItem) + '»؟ اكتب المبلغ ليُحسب ضمن مصروفات الشهر.', 'How much did you pay for "' + itemName(priceItem) + '"? It will be added to this month\'s spending.') : '',
-      priceDraft: s.priceDraft,
+      priceDraft: s.priceDraft, ...(() => { const u = priceItem && unitPriceOf(priceItem); const b = priceItem && itemBase(priceItem); return { hasPriceHint: !!u, priceHint: u ? L('متوقع حسب آخر مرة: ', 'Expected from last time: ') + money(Math.round(u * 100) / 100) + (b.unit ? L(' للوحدة', ' per unit') : '') : '' }; })(),
       onPrice: (e) => this.setState({ priceDraft: e.target.value }),
       priceQuick: [50, 100, 200, 500].map((v) => ({ name: money(v), sel: () => this.setState({ priceDraft: String(v) }) })),
       savePrice: () => { const v = parseFloat(this.state.priceDraft); finishPrice(isNaN(v) ? null : v); this.flash(isNaN(v) ? L('تم التأشير', 'Checked off') : L('تم التأشير وأُضيف ', 'Checked off · added ') + money(v)); },
       skipPrice: () => { const it = this.state.shop.find((x) => x.id === this.state.priceFor); finishPrice(it ? it.price : null); },
 
-      showFab: !s.sheet, sheetOpen: !!s.sheet, sheetTitle: sheetTitles[s.sheet] || '',
+      hasCfm: !!s.cfm, cfmText: s.cfm ? s.cfm.text : '', cfmYes: s.cfm ? s.cfm.yes : '', cfmNo: () => { this._cfmFn = null; this.setState({ cfm: null }); }, cfmOk: () => { const f = this._cfmFn; this._cfmFn = null; this.setState({ cfm: null }); if (f) f(); },
+      ...(() => { const col = this.myPrefs().col || {}; const hc = {}, ht = {};
+        ["duesT", "todosT", "medsTitle", "apptsTitle", "shopPrev", "vaxT", "boardT", "carProfile", "fuelAnalysis", "fixedExp", "recentExpT", "byPlace", "quickPick"].forEach((k) => { hc[k] = 'h hcol' + (col[k] ? ' h-closed' : ''); ht[k] = (e) => { if (e && e.target && e.target.closest && e.target.closest('button,a,input,select,label')) return; const c0 = this.myPrefs().col || {}; this.setPref({ col: { ...c0, [k]: !c0[k] } }); }; });
+        return { hc, ht }; })(),
+      ...(() => { const u = s.upd; let later = ''; try { later = localStorage.getItem('baitna.updLater') || ''; } catch (e) {}
+        const lines = u ? u.notes.split('\n').map((l) => l.replace(/^[-*•]\s*/, '').trim()).filter(Boolean).slice(0, 4) : [];
+        return { hasUpd: !!u && later !== String(u.n), updTitle: L('🎉 تحديث جديد متاح', '🎉 New version available') + (u ? ' (' + num(u.n) + ')' : ''), updLines: lines.map((x) => ({ t: x })), hasUpdNotes: lines.length > 0, apkUrl: APK_URL,
+          updLater: () => { try { localStorage.setItem('baitna.updLater', String(u.n)); } catch (e) {} this.setState({ updTick: Date.now() }); },
+          verTxt: BUILD ? L('الإصدار ', 'Version ') + num(BUILD) : L('نسخة تجريبية', 'Preview build'), checkUpdNow: () => this.checkUpd(true) }; })(),
+      viewOnly: this.isViewOnly(), showFab: !s.sheet && s.tab !== 'shop' && !s.fullCard && !this.isViewOnly(),
+      trayOpen: !!s.trayOpen, openTray: () => this.openTray(), closeTray: () => this.closeTray(),
+      tabCls: 'stab' + (s.trayOpen ? ' stab-hide' : ''), trayCls: 'tray' + (s.trayOpen ? ' tray-on' : ''),
+      ...(() => {
+        const A = {
+          add: { name: L('إضافة', 'Add'), path: 'M12 5v14M5 12h14', sw: 2.6, go: () => this.setState({ sheet: 'menu' }) },
+          mic: { name: L('تكلّم', 'Speak'), path: 'M9 5a3 3 0 0 1 6 0v6a3 3 0 0 1-6 0zM5 11a7 7 0 0 0 14 0M12 18v3', sw: 2, go: () => this.startDict() },
+          todo: { name: L('مهمة لي', 'My task'), path: 'M5 12l5 5L20 7', sw: 2.6, go: () => { this.setState({ tab: 'today' }); this.focusLater('.tdc[data-dl="todo"] .td-add input'); } },
+          chore: { name: L('مهمة للبيت', 'House task'), path: 'M3 11l9-7 9 7v9h-6v-6H9v6H3z', sw: 2, go: () => { this.setState({ tab: 'home', homeSeg: 'chores' }); this.focusLater('.chadd input'); } },
+          shop: { name: L('صنف للمشتريات', 'Shopping item'), path: 'M3 4h2l2.4 11h10.2L20 8H6.2M9 20h.01M17 20h.01', sw: 2, go: () => { this.setState({ tab: 'shop' }); this.focusLater('.shop-add input'); } },
+          appt: { name: L('موعد', 'Appointment'), path: 'M4 6h16v14H4zM4 10h16M8 3v4M16 3v4', sw: 2, go: () => this.setState({ sheet: 'appt', form: { ...this.state.form, title: '', when: '', tm: '', cat: 'appt', shared: true, who: myId, rem: [], editId: null } }) } };
+        const keys = Object.keys(A); const pf = this.myPrefs(); const on = (pf.tray && pf.tray.length ? pf.tray : ['add', 'mic']).filter((k) => A[k]);
+        return {
+          trayActs: on.map((k, i) => ({ ...A[k], cls: i === 0 ? 'tb-a' : 'tb-o', go: () => { this.closeTray(); A[k].go(); } })),
+          trayChoices: keys.map((k) => ({ name: A[k].name, cls: on.includes(k) ? 'chip-on' : 'chip', sel: () => { let n = on.includes(k) ? on.filter((x) => x !== k) : [...on, k]; if (!n.length) n = ['add']; this.setPref({ tray: n }); } })),
+          trayTimes: [3, 5, 10].map((v) => ({ name: L(num(v) + ' ثوانٍ', v + ' s'), cls: (pf.trayT || 3) === v ? 'chip-on' : 'chip', sel: () => this.setPref({ trayT: v }) })) };
+      })(),
+      sheetOpen: !!s.sheet, sheetTitle: sheetTitles[s.sheet] || '',
       isMenu: s.sheet === 'menu', isThemeSheet: s.sheet === 'theme', isPick: s.sheet === 'pick' && !!pp, isTask: s.sheet === 'task', isAppt: s.sheet === 'appt',
       openMenu: () => this.setState({ sheet: 'menu' }),
       openTheme: () => this.setState({ sheet: 'theme' }),
@@ -1829,7 +1958,7 @@ export default class Component extends DCLogic {
 
       ...(() => {
         const pf = this.myPrefs();
-        const TK = ['hero', 'dues', 'todos', 'chores', 'week', 'meds', 'alerts', 'appts', 'shop'];
+        const TK = ['hero', 'dues', 'todos', 'week', 'appts', 'meds', 'chores', 'alerts', 'shop'];
         const NK = ['today', 'sched', 'cards', 'kitchen', 'shop', 'home'];
         const norm = (saved, def) => { const a = (saved || []).filter((k) => def.includes(k)); def.forEach((k) => { if (!a.includes(k)) a.push(k); }); return a; };
         const to = norm(pf.tOrder, TK), no = norm(pf.nOrder, NK);
@@ -1854,7 +1983,7 @@ export default class Component extends DCLogic {
           ['home', L('البيت', 'Home'), [['home.chores', L('مهام البيت', 'Household tasks')], ['home.car', L('العربية', 'Car')], ['home.maint', L('صيانة البيت', 'Home maintenance')], ['home.warranty', L('الضمانات', 'Warranties')], ['home.contacts', L('أرقام مهمة', 'Contacts')]]]
         ];
         const pf2 = this.myPrefs();
-        const TK = ['hero', 'dues', 'todos', 'chores', 'week', 'meds', 'alerts', 'appts', 'shop'], NK = ['today', 'sched', 'cards', 'kitchen', 'shop', 'home'];
+        const TK = ['hero', 'dues', 'todos', 'week', 'appts', 'meds', 'chores', 'alerts', 'shop'], NK = ['today', 'sched', 'cards', 'kitchen', 'shop', 'home'];
         const norm = (saved, def) => { const a = (saved || []).filter((k) => def.includes(k)); def.forEach((k) => { if (!a.includes(k)) a.push(k); }); return a; };
         const to = norm(pf2.tOrder, TK), no = norm(pf2.nOrder, NK);
         const move = (arr, k, d, key) => { const a = arr.slice(); const i = a.indexOf(k), j = i + d; if (i < 0 || j < 0 || j >= a.length) return; [a[i], a[j]] = [a[j], a[i]]; this.setPref({ [key]: a }); };

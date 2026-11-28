@@ -62,6 +62,7 @@ function renderChildren(nodes, scopes, out) {
         if (isField && name === 'onchange') name = 'oninput';
       }
       if (name === 'value' && val == null) val = '';
+      if (name === 'html') { props.dangerouslySetInnerHTML = { __html: val == null ? '' : String(val) }; continue; }
       props[name] = val;
     }
     const kids = [];
