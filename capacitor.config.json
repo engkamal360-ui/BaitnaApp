@@ -1,6 +1,6 @@
 {
   "appId": "com.baitna.family",
-  "appName": "بيتنا",
+  "appName": "Baitna",
   "webDir": "www",
   "android": { "backgroundColor": "#F4F3EF" },
   "plugins": {
