@@ -2,8 +2,14 @@
   "appId": "com.baitna.family",
   "appName": "Baitna",
   "webDir": "www",
-  "android": { "backgroundColor": "#F4F3EF" },
+  "android": {
+    "backgroundColor": "#F4F3EF",
+    "adjustMarginsForEdgeToEdge": "auto"
+  },
   "plugins": {
-    "LocalNotifications": { "smallIcon": "ic_stat_baitna", "iconColor": "#0F766E" }
+    "LocalNotifications": {
+      "smallIcon": "ic_stat_baitna",
+      "iconColor": "#0F766E"
+    }
   }
 }
