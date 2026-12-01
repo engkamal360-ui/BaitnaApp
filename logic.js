@@ -882,8 +882,8 @@ export default class Component extends DCLogic {
     } : { title: '', line1: '', line2: '', line3: '' };
     const catList = [['all', L('الكل', 'All')], ['vax', L('تطعيمات', 'Vaccines')], ['bill', L('فواتير وتجديدات', 'Bills & renewals')], ['appt', L('مواعيد', 'Appointments')], ['maint', L('صيانة', 'Maintenance')]];
     const cats = catList.map(([k, n]) => ({ name: n, cls: s.cat === k ? 'chip-on' : 'chip', sel: () => this.setState({ cat: k }) }));
-    const scList = [['all', L('الكل', 'All')], ['shared', L('الظاهر للأسرة', 'Visible')], ['private', L('المخفي', 'Hidden')]];
-    const scopes = scList.map(([k, n]) => ({ name: n, cls: s.scope === k ? 'chip-on' : 'chip', sel: () => this.setState({ scope: k }) }));
+    const scList = [['all', L('الكل', 'All')], ['shared', L('👁 للأسرة', 'Shared')], ['private', L('🔒 لي فقط', 'Private')]];
+    const scopes = scList.map(([k, n]) => ({ name: n, cls: s.scope === k ? 'chip-on' : 'chip', segCls: s.scope === k ? 'sg-on' : 'sg', sel: () => this.setState({ scope: k }) }));
     const dayDiff = (iso) => Math.round((new Date(iso + 'T00:00') - new Date(todayISO() + 'T00:00')) / 86400000);
     const BUCKETS = [['past', L('مواعيد سابقة', 'Past')], ['today', L('اليوم', 'Today')], ['tom', L('غداً', 'Tomorrow')], ['after', L('بعد غد', 'Day after tomorrow')],
       ['week', L('خلال الأسبوع', 'This week')], ['later', L('قريباً', 'Later')], ['nodate', L('بلا تاريخ', 'No date')]];

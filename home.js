@@ -873,6 +873,7 @@ export function todoVals(c, h) {
       when: [[today, L('اليوم', 'Today')], [tomorrow, L('غداً', 'Tomorrow')]].map(([d, n]) => ({ name: n, cls: tdf.d === d ? 'chip-on' : 'chip', sel: () => setT({ d }) })),
       who: PIDS.map((id) => ({ name: id === myId ? L('أنا', 'Me') : WHO[id], cls: (tdf.who || myId) === id ? 'chip-on' : 'chip', sel: () => setT({ who: id }) })),
       pri: PRI_SHEET(L, tdf.pri, setT) },
+    delTodoF: () => { const f = c.state.tdf; if (!f) return; c.setState({ todos: c.state.todos.filter((y) => y.id !== f.id), sheet: null }); c.flash(L('حُذفت المهمة', 'Task deleted')); },
     saveTodo: () => {
       const f = c.state.tdf; const txt = (f.text || '').trim(); if (!txt) return;
       const other = f.who && f.who !== myId;
@@ -988,7 +989,7 @@ export function choreVals(c, h) {
       mineChips: [[false, L('كل المهام', 'All')], [true, L('المسندة لي فقط', 'Only mine')]].map(([v, n]) => ({ name: n, cls: onlyMine === v ? 'chip-on' : 'chip', sel: () => c.setPref({ chTodayMine: v }) })),
       todayEmptyMine: onlyMine && todayRows.length === 0,
       drafting: !!(s.chDraft || '').trim(), addNote: s.chAddNote || '', onAddNote: (e) => c.setState({ chAddNote: e.target.value }),
-      addWho: [{ id: '', name: L('أي حد', 'Anyone') }].concat(PIDS.map((id) => ({ id, name: nm(id) }))).map((p) => ({ name: p.name, cls: (s.chAddWho || '') === p.id ? 'chip-on' : 'chip', sel: () => c.setState({ chAddWho: p.id || null }) })),
+      addWho: [{ id: '', name: L('بدون تخصيص', 'Unassigned') }].concat(PIDS.map((id) => ({ id, name: nm(id) }))).map((p) => ({ name: p.name, cls: (s.chAddWho || '') === p.id ? 'chip-on' : 'chip', sel: () => c.setState({ chAddWho: p.id || null }) })),
       todayOpen: !pf.chTodayClosed, todayClosed: !!pf.chTodayClosed, toggleToday: () => c.setPref({ chTodayClosed: !c.myPrefs().chTodayClosed }), arrowCls: pf.chTodayClosed ? 'chev' : 'chev chev-up',
       ...(() => { const d = s.chDone && all.find((x) => x.id === s.chDone.id); return { isChDone: s.sheet === 'chDone' && !!d, chDoneTxt: d ? d.text : '', chDoneAmt: (s.chDone && s.chDone.amt) || '',
         onChDoneAmt: (e) => c.setState({ chDone: { ...c.state.chDone, amt: e.target.value } }),
@@ -1002,10 +1003,11 @@ export function choreVals(c, h) {
       goAll: () => c.setState({ tab: 'home', homeSeg: 'chores' }) },
     isChore: s.sheet === 'chore', isChCats: s.sheet === 'chcats',
     chfv: { text: f.text || '', d: f.d || '', onText: (e) => setF({ text: e.target.value }), onD: (e) => setF({ d: e.target.value }),
-      who: [['', L('أي حد', 'Anyone')]].concat(PIDS.map((id) => [id, nm(id)])).map(([id, n]) => ({ name: n, cls: (f.who || '') === id ? 'chip-on' : 'chip', sel: () => setF({ who: id }) })),
+      who: [['', L('بدون تخصيص', 'Unassigned')]].concat(PIDS.map((id) => [id, nm(id)])).map(([id, n]) => ({ name: n, cls: (f.who || '') === id ? 'chip-on' : 'chip', sel: () => setF({ who: id }) })),
       rep: REP.map(([k, n]) => ({ name: n, cls: (f.rep || 'none') === k ? 'chip-on' : 'chip', sel: () => setF({ rep: k }) })),
       cats: cats.map((g) => ({ name: g.emoji + ' ' + g.name, cls: f.cat === g.id ? 'chip-on' : 'chip', sel: () => setF({ cat: g.id }) })), note: f.note || '', onNote: (e) => setF({ note: e.target.value }),
       pri: PRI_SHEET(L, f.pri, setF) },
+    delChoreF: () => { const v = c.state.chf; if (!v || !window.confirm(L('حذف هذه المهمة؟', 'Delete this task?'))) return; c.setState({ chores: c.state.chores.filter((y) => y.id !== v.id), sheet: null }); },
     saveChore: () => {
       const v = c.state.chf; const t = (v.text || '').trim(); if (!t) return;
       const old = c.state.chores.find((x) => x.id === v.id) || {};
